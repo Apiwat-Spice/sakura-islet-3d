@@ -8,6 +8,7 @@ import { createSakuraBonsaiTree } from './scene/sakuraTree';
 import { createJapaneseLantern } from './scene/lantern';
 import { createPerchedYellowBird } from './scene/yellowBird';
 import { createAmbientParticles } from './scene/particles';
+import { createSeasonWeights, stepSeasonWeights, type Season } from './scene/seasons';
 import { createDayNightControlPanel } from './ui/controlPanel';
 
 async function bootstrap(): Promise<void> {
@@ -208,14 +209,18 @@ async function bootstrap(): Promise<void> {
     { passive: true }
   );
 
-  // Smooth preset transition & auto-cycle state
+  // Smooth preset transition, season & auto-cycle state (Summer = default current state)
   let autoCycle = false;
   let presetTargetTime: number | null = null;
+  let activeSeason: Season = 'summer';
+  const seasonWeights = createSeasonWeights(activeSeason);
+  let seasonDirty = true;
 
   const panel = createDayNightControlPanel(
     dayNight.state.timeHours,
     dayNight.state.azimuthDeg,
     freeCamera,
+    activeSeason,
     {
       onTimeChange(timeHours) {
         autoCycle = false;
@@ -242,6 +247,10 @@ async function bootstrap(): Promise<void> {
           scrollTargetCurve.getPointAt(currentScrollProgress, controls.target);
           controls.update();
         }
+      },
+      onSeasonChange(season) {
+        activeSeason = season;
+        seasonDirty = true;
       },
     }
   );
@@ -281,6 +290,13 @@ async function bootstrap(): Promise<void> {
       }
     }
 
+    // Smooth season cross-fade
+    const stillTransitioning = stepSeasonWeights(seasonWeights, activeSeason, delta);
+    if (stillTransitioning || seasonDirty) {
+      dayNight.setSeasonWeights(seasonWeights);
+      isletAssets.updateSeason(seasonWeights);
+    }
+
     dayNight.update(elapsed, renderer);
     waterHandle.update(
       delta,
@@ -288,18 +304,27 @@ async function bootstrap(): Promise<void> {
       dayNight.state.waterColor,
       dayNight.state.waterSpecularColor,
       dayNight.state.waterDistortion,
-      dayNight.state.nightFactor
+      dayNight.state.nightFactor,
+      seasonWeights.winter
     );
-    sakuraTree.update(elapsed, dayNight.state.nightFactor, dayNight.state.sunDir);
+    sakuraTree.update(
+      elapsed,
+      dayNight.state.nightFactor,
+      dayNight.state.sunDir,
+      seasonWeights,
+      stillTransitioning || seasonDirty
+    );
+    seasonDirty = stillTransitioning;
     yellowBird.update(elapsed);
     lantern.update(delta, elapsed, dayNight.state.nightFactor);
-    particles.update(delta, elapsed, dayNight.state.nightFactor);
+    particles.update(delta, elapsed, dayNight.state.nightFactor, seasonWeights);
     panel.sync(
       dayNight.state.timeHours,
       dayNight.state.azimuthDeg,
       dayNight.state.nightFactor,
       autoCycle,
-      freeCamera
+      freeCamera,
+      activeSeason
     );
 
     if (freeCamera) {

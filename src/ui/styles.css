@@ -474,6 +474,73 @@ body.theme-night .dn-checkbox::after {
   text-transform: uppercase;
 }
 
+/* Season icon selector */
+.dn-season-name {
+  text-transform: capitalize;
+  font-weight: 600;
+}
+
+.dn-seasons {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+
+.dn-season-btn {
+  height: 34px;
+  border-radius: 10px;
+  border: 1px solid rgba(31, 57, 69, 0.14);
+  background: rgba(255, 255, 255, 0.56);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition: transform 0.18s ease, background 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.dn-season-btn:hover {
+  background: rgba(255, 255, 255, 0.9);
+  transform: translateY(-1px);
+}
+
+.dn-season-btn.is-active {
+  background: rgba(255, 255, 255, 0.96);
+  border-color: #e67da1;
+  box-shadow: 0 0 0 1.5px rgba(230, 125, 161, 0.45), 0 4px 10px rgba(25, 68, 86, 0.12);
+}
+
+.dn-season-btn[data-season='spring'].is-active {
+  border-color: #f3a63e;
+  box-shadow: 0 0 0 1.5px rgba(243, 166, 62, 0.4);
+}
+
+.dn-season-btn[data-season='summer'].is-active {
+  border-color: #f4496b;
+  box-shadow: 0 0 0 1.5px rgba(244, 73, 107, 0.4);
+}
+
+.dn-season-btn[data-season='autumn'].is-active {
+  border-color: #ee8f44;
+  box-shadow: 0 0 0 1.5px rgba(238, 143, 68, 0.42);
+}
+
+.dn-season-btn[data-season='winter'].is-active {
+  border-color: #79a3e8;
+  box-shadow: 0 0 0 1.5px rgba(121, 163, 232, 0.45);
+}
+
+body.theme-night .dn-season-btn {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(180, 210, 255, 0.18);
+}
+
+body.theme-night .dn-season-btn:hover {
+  background: rgba(255, 255, 255, 0.18);
+}
+
+body.theme-night .dn-season-btn.is-active {
+  background: rgba(255, 255, 255, 0.22);
+}
+
 @media (max-width: 520px) {
   .dn-panel {
     right: 12px;

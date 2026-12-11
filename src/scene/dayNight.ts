@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { Sky } from 'three/examples/jsm/objects/Sky.js';
+import { createSeasonWeights, type SeasonWeights } from './seasons';
 
 export interface DayNightState {
   timeHours: number; // 0..24
@@ -16,6 +17,7 @@ export interface DayNightState {
 export interface DayNightSystem {
   state: DayNightState;
   setTime: (timeHours: number, azimuthDeg?: number) => void;
+  setSeasonWeights: (weights: SeasonWeights) => void;
   update: (elapsed: number, renderer: THREE.WebGLRenderer) => void;
 }
 
@@ -93,6 +95,7 @@ export function createDayNightSystem(
     waterSpecularColor: new THREE.Color('#ffffff'),
     waterDistortion: 0.4,
   };
+  let seasonWeights: SeasonWeights = createSeasonWeights('summer');
 
   // 1. Physically-based Daytime / Sunset Sky
   const sky = new Sky();
@@ -340,12 +343,31 @@ export function createDayNightSystem(
   const cNightHorizon = new THREE.Color('#182a4c');
 
   const cDayWater = new THREE.Color('#89d1e0');
+  const cSpringWater = new THREE.Color('#9cd7e3');
+  const cAutumnWater = new THREE.Color('#7eb3be');
+  const cWinterIceDay = new THREE.Color('#cbe7f8');
   const cSunsetWater = new THREE.Color('#5a5a75');
   const cNightWater = new THREE.Color('#13284a');
+  const cWinterIceNight = new THREE.Color('#1f3b64');
 
   const cDaySun = new THREE.Color('#fffaf0');
+  const cSpringSun = new THREE.Color('#f4f9ff');
+  const cAutumnSun = new THREE.Color('#ffdeb5');
+  const cWinterSun = new THREE.Color('#e2f1ff');
   const cSunsetSun = new THREE.Color('#ff894c');
   const cMoonSpec = new THREE.Color('#dceaff');
+
+  const cSpringSkyTop = new THREE.Color('#a7dceb');
+  const cSpringSkyMid = new THREE.Color('#dcf3f8');
+  const cSpringHorizon = new THREE.Color('#f6fbfc');
+
+  const cAutumnSkyTop = new THREE.Color('#8ec1d6');
+  const cAutumnSkyMid = new THREE.Color('#dce2e0');
+  const cAutumnHorizon = new THREE.Color('#f7ede2');
+
+  const cWinterSkyTop = new THREE.Color('#9ebfd9');
+  const cWinterSkyMid = new THREE.Color('#d2e4f2');
+  const cWinterHorizon = new THREE.Color('#edf5fb');
 
   const cHemiDaySky = new THREE.Color('#cef0fa');
   const cHemiDayGnd = new THREE.Color('#7fc8da');
@@ -355,7 +377,8 @@ export function createDayNightSystem(
   const cHemiNightGnd = new THREE.Color('#192c4e');
 
   const updateEnvironmentMap = () => {
-    const key = `${Math.round(state.timeHours * 6)}_${Math.round(state.azimuthDeg / 8)}`;
+    const seasonKey = `${Math.round(seasonWeights.spring * 4)}_${Math.round(seasonWeights.autumn * 4)}_${Math.round(seasonWeights.winter * 4)}`;
+    const key = `${Math.round(state.timeHours * 6)}_${Math.round(state.azimuthDeg / 8)}_${seasonKey}`;
     if (key === lastEnvKey) return;
     lastEnvKey = key;
 
@@ -426,17 +449,36 @@ export function createDayNightSystem(
     skyUniforms['mieDirectionalG'].value = THREE.MathUtils.lerp(0.78, 0.92, twilightFactor);
     sky.visible = nightFactor < 0.98;
 
-    // Atmosphere overlay dome smoothly blends reference pale-cyan sky, sunset warmth, and starry night sky
-    const topCol = cDaySkyTop.clone().lerp(cSunsetSkyTop, twilightFactor).lerp(cNightSkyTop, nightFactor);
-    const midCol = cDaySkyMid.clone().lerp(cSunsetSkyMid, twilightFactor).lerp(cNightSkyMid, nightFactor);
-    const horCol = cDayHorizon.clone().lerp(cSunsetHorizon, twilightFactor).lerp(cNightHorizon, nightFactor);
+    // Seasonal daytime sky & sunlight profiles:
+    // Summer = current crisp bright light; Spring = softer/paler sun & misty pastel sky;
+    // Autumn = warm golden amber tone; Winter = crisp cool frosty light
+    const seasonTop = cDaySkyTop
+      .clone()
+      .lerp(cSpringSkyTop, seasonWeights.spring)
+      .lerp(cAutumnSkyTop, seasonWeights.autumn)
+      .lerp(cWinterSkyTop, seasonWeights.winter);
+    const seasonMid = cDaySkyMid
+      .clone()
+      .lerp(cSpringSkyMid, seasonWeights.spring)
+      .lerp(cAutumnSkyMid, seasonWeights.autumn)
+      .lerp(cWinterSkyMid, seasonWeights.winter);
+    const seasonHor = cDayHorizon
+      .clone()
+      .lerp(cSpringHorizon, seasonWeights.spring)
+      .lerp(cAutumnHorizon, seasonWeights.autumn)
+      .lerp(cWinterHorizon, seasonWeights.winter);
+
+    const topCol = seasonTop.lerp(cSunsetSkyTop, twilightFactor).lerp(cNightSkyTop, nightFactor);
+    const midCol = seasonMid.lerp(cSunsetSkyMid, twilightFactor).lerp(cNightSkyMid, nightFactor);
+    const horCol = seasonHor.lerp(cSunsetHorizon, twilightFactor).lerp(cNightHorizon, nightFactor);
 
     atmosUniforms.uTopColor.value.copy(topCol);
     atmosUniforms.uMidColor.value.copy(midCol);
     atmosUniforms.uHorizonColor.value.copy(horCol);
-    // Keep partial transparency during golden hour so physical sun disc shines through, full opacity at night & crisp blend at midday
+    // Keep partial transparency during golden hour so physical sun disc shines through; slightly softer veil in Spring/Winter
+    const seasonalVeil = seasonWeights.spring * 0.14 + seasonWeights.winter * 0.18;
     atmosUniforms.uOpacity.value = THREE.MathUtils.clamp(
-      0.56 * dayFactor + 0.22 * twilightFactor + 0.99 * nightFactor,
+      (0.56 + seasonalVeil) * dayFactor + 0.22 * twilightFactor + 0.99 * nightFactor,
       0.24,
       0.995
     );
@@ -451,10 +493,21 @@ export function createDayNightSystem(
     (moonHalo.material as THREE.SpriteMaterial).opacity = moonVisible * 0.92;
     moonGroup.visible = moonVisible > 0.01;
 
-    // Directional Sun Light & Shadows
-    const sunIntensity = Math.pow(dayFactor, 0.85) * 2.55 + twilightFactor * 0.65;
+    // Directional Sun Light & Shadows (Spring has noticeably softer/paler sun than Summer)
+    const seasonSunMult =
+      1.0 * seasonWeights.summer +
+      0.66 * seasonWeights.spring +
+      0.9 * seasonWeights.autumn +
+      0.78 * seasonWeights.winter;
+    const sunIntensity = (Math.pow(dayFactor, 0.85) * 2.55 + twilightFactor * 0.65) * seasonSunMult;
     sunLight.intensity = sunIntensity;
-    sunLight.color.copy(cDaySun).lerp(cSunsetSun, twilightFactor * 0.92);
+
+    const seasonSunColor = cDaySun
+      .clone()
+      .lerp(cSpringSun, seasonWeights.spring)
+      .lerp(cAutumnSun, seasonWeights.autumn)
+      .lerp(cWinterSun, seasonWeights.winter);
+    sunLight.color.copy(seasonSunColor).lerp(cSunsetSun, twilightFactor * 0.92);
     sunLight.position.copy(tmpSunDir).multiplyScalar(20);
     sunLight.castShadow = sunIntensity > 0.18;
 
@@ -472,25 +525,52 @@ export function createDayNightSystem(
       state.activeLightDir.copy(tmpSunDir);
     }
 
-    // Hemisphere ambient & gentle fill (bright enough at night so sakura tree reflects clearly on water)
+    // Hemisphere ambient & gentle fill (Spring slightly softer ambient fill; Winter bright snow bounce)
     hemiLight.color.copy(cHemiDaySky).lerp(cHemiSunsetSky, twilightFactor).lerp(cHemiNightSky, nightFactor);
     hemiLight.groundColor.copy(cHemiDayGnd).lerp(cHemiSunsetGnd, twilightFactor).lerp(cHemiNightGnd, nightFactor);
-    hemiLight.intensity = THREE.MathUtils.lerp(1.22, 0.88, nightFactor);
+    const seasonHemiDay =
+      1.22 * seasonWeights.summer +
+      1.32 * seasonWeights.spring +
+      1.12 * seasonWeights.autumn +
+      1.28 * seasonWeights.winter;
+    hemiLight.intensity = THREE.MathUtils.lerp(seasonHemiDay, 0.88, nightFactor);
 
     fillLight.color.copy(hemiLight.color);
     fillLight.intensity = THREE.MathUtils.lerp(0.32, 0.34, nightFactor);
 
-    // Horizon fog matches sky horizon seamlessly
+    // Horizon fog matches sky horizon seamlessly (slightly softer spring mist & crisp winter haze)
     fog.color.copy(horCol);
-    fog.density = THREE.MathUtils.lerp(0.0112, 0.0075, nightFactor);
+    const seasonFogDay =
+      0.0112 * seasonWeights.summer +
+      0.0138 * seasonWeights.spring +
+      0.0118 * seasonWeights.autumn +
+      0.0132 * seasonWeights.winter;
+    fog.density = THREE.MathUtils.lerp(seasonFogDay, 0.0075, nightFactor);
 
-    // Water colors & specular (calm glassy surface so tree, lantern & moon reflect clearly at day and night)
-    state.waterColor.copy(cDayWater).lerp(cSunsetWater, twilightFactor * 0.85).lerp(cNightWater, nightFactor);
-    state.waterSpecularColor.copy(cDaySun).lerp(cSunsetSun, twilightFactor).lerp(cMoonSpec, nightFactor);
-    state.waterDistortion = THREE.MathUtils.lerp(0.35, 0.18, nightFactor);
+    // Water / Frozen Ice colors & distortion (Winter drops ripple distortion near zero for razor-sharp ice reflections!)
+    const seasonWaterDay = cDayWater
+      .clone()
+      .lerp(cSpringWater, seasonWeights.spring)
+      .lerp(cAutumnWater, seasonWeights.autumn)
+      .lerp(cWinterIceDay, seasonWeights.winter);
+    const seasonWaterNight = cNightWater.clone().lerp(cWinterIceNight, seasonWeights.winter);
 
-    // Exposure tuning for realistic dynamic range
-    renderer.toneMappingExposure = THREE.MathUtils.lerp(0.98, 1.08, nightFactor) + twilightFactor * 0.05;
+    state.waterColor
+      .copy(seasonWaterDay)
+      .lerp(cSunsetWater, twilightFactor * 0.85 * (1 - seasonWeights.winter * 0.35))
+      .lerp(seasonWaterNight, nightFactor);
+    state.waterSpecularColor.copy(seasonSunColor).lerp(cSunsetSun, twilightFactor).lerp(cMoonSpec, nightFactor);
+
+    const liquidDistortion = THREE.MathUtils.lerp(0.35, 0.18, nightFactor);
+    state.waterDistortion = THREE.MathUtils.lerp(liquidDistortion, 0.018, seasonWeights.winter);
+
+    // Exposure tuning for realistic dynamic range (Spring softer/paler exposure)
+    const seasonDayExp =
+      0.98 * seasonWeights.summer +
+      0.93 * seasonWeights.spring +
+      0.97 * seasonWeights.autumn +
+      0.96 * seasonWeights.winter;
+    renderer.toneMappingExposure = THREE.MathUtils.lerp(seasonDayExp, 1.08, nightFactor) + twilightFactor * 0.05;
 
     updateEnvironmentMap();
   };
@@ -504,6 +584,10 @@ export function createDayNightSystem(
       if (azimuthDeg !== undefined) {
         state.azimuthDeg = azimuthDeg;
       }
+      applyTime();
+    },
+    setSeasonWeights(weights: SeasonWeights) {
+      seasonWeights = { ...weights };
       applyTime();
     },
     update(elapsed: number) {

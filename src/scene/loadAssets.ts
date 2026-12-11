@@ -1,8 +1,10 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import type { SeasonWeights } from './seasons';
 
 export interface IsletAssetsResult {
   group: THREE.Group;
+  updateSeason: (weights: SeasonWeights) => void;
 }
 
 /**
@@ -108,6 +110,29 @@ export async function loadIsletAssets(
     loader.loadAsync('./assets/models/dead_quiver_branch_01/dead_quiver_branch_01_1k.gltf'),
   ]);
 
+  const rockSnowUniform = { value: 0 };
+  const shrubMaterials: { mat: THREE.MeshStandardMaterial; baseColor: THREE.Color }[] = [];
+
+  const attachSnowShader = (mat: THREE.MeshStandardMaterial, strength = 0.72) => {
+    mat.onBeforeCompile = (shader) => {
+      shader.uniforms.uWinter = rockSnowUniform;
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', `#include <common>\nvarying vec3 vWorldNormIslet;`)
+        .replace(
+          '#include <worldpos_vertex>',
+          `#include <worldpos_vertex>\nvWorldNormIslet = normalize(mat3(modelMatrix) * objectNormal);`
+        );
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <common>', `#include <common>\nuniform float uWinter;\nvarying vec3 vWorldNormIslet;`)
+        .replace(
+          '#include <dithering_fragment>',
+          `float snowMask = smoothstep(0.44, 0.85, vWorldNormIslet.y) * uWinter * ${strength.toFixed(2)};
+          gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(0.92, 0.96, 1.0), snowMask);
+          #include <dithering_fragment>`
+        );
+    };
+  };
+
   // Extract rocks with slightly cool wet-slate toning matching the reference islet
   const rockStyle = { tint: '#868d9b', roughnessScale: 0.85 };
   const r1 = extractCenteredPart(rockSet1.scene, 'rock_moss_set_01_rock01', rockStyle);
@@ -121,6 +146,18 @@ export async function loadIsletAssets(
   const r8 = extractCenteredPart(rockSet2.scene, 'rock_moss_set_02_rock08', rockStyle);
   const r9 = extractCenteredPart(rockSet2.scene, 'rock_moss_set_02_rock09', rockStyle);
   const r10 = extractCenteredPart(rockSet2.scene, 'rock_moss_set_02_rock10', rockStyle);
+
+  // Attach winter snow dusting shader to all rock templates
+  for (const r of [r1, r2, r3, r4, r5, r6, r7, r8, r9, r10]) {
+    r?.traverse((c) => {
+      if ((c as THREE.Mesh).isMesh) {
+        const mats = Array.isArray((c as THREE.Mesh).material)
+          ? ((c as THREE.Mesh).material as THREE.MeshStandardMaterial[])
+          : [(c as THREE.Mesh).material as THREE.MeshStandardMaterial];
+        mats.forEach((m) => attachSnowShader(m, 0.78));
+      }
+    });
+  }
 
   // Normalize rock scale helper so every rock has predictable world scale (~1m)
   const normalizeToSize = (obj: THREE.Group | null, targetMaxDim: number) => {
@@ -161,7 +198,19 @@ export async function loadIsletAssets(
   const s3b = extractCenteredPart(shrub3.scene, 'shrub_03_b', bushStyle);
   const s3c = extractCenteredPart(shrub3.scene, 'shrub_03_c', bushStyle);
 
-  [s2a, s2b, s2c, s3a, s3b, s3c].forEach((s) => normalizeToSize(s, 0.92));
+  [s2a, s2b, s2c, s3a, s3b, s3c].forEach((s) => {
+    normalizeToSize(s, 0.92);
+    s?.traverse((c) => {
+      if ((c as THREE.Mesh).isMesh) {
+        const mats = Array.isArray((c as THREE.Mesh).material)
+          ? ((c as THREE.Mesh).material as THREE.MeshStandardMaterial[])
+          : [(c as THREE.Mesh).material as THREE.MeshStandardMaterial];
+        mats.forEach((m) => {
+          shrubMaterials.push({ mat: m, baseColor: m.color.clone() });
+        });
+      }
+    });
+  });
 
   // Bushes tucked cleanly on top of the mossy rock shoulders flanking the bonsai trunk
   placePart(group, s2a, [-1.38, 0.18, -0.18], [0, 0.5, 0.08], [1.15, 0.98, 1.15]);
@@ -184,5 +233,22 @@ export async function loadIsletAssets(
   normalizeToSize(branch, 1.05);
   placePart(group, branch, [3.62, -0.1, 0.18], [0.14, 0.75, -0.18], [0.95, 0.95, 0.95]);
 
-  return { group };
+  const autumnShrubTint = new THREE.Color('#c2773e');
+  const winterShrubTint = new THREE.Color('#cfe1ef');
+  const springShrubTint = new THREE.Color('#97ba7e');
+  const tmpShrub = new THREE.Color();
+
+  return {
+    group,
+    updateSeason(weights: SeasonWeights) {
+      rockSnowUniform.value = weights.winter;
+      for (const entry of shrubMaterials) {
+        tmpShrub.copy(entry.baseColor);
+        if (weights.spring > 0.001) tmpShrub.lerp(springShrubTint, weights.spring * 0.35);
+        if (weights.autumn > 0.001) tmpShrub.lerp(autumnShrubTint, weights.autumn * 0.72);
+        if (weights.winter > 0.001) tmpShrub.lerp(winterShrubTint, weights.winter * 0.78);
+        entry.mat.color.copy(tmpShrub);
+      }
+    },
+  };
 }
