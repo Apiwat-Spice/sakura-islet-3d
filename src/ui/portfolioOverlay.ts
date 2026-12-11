@@ -1,6 +1,7 @@
 import {
   PORTFOLIO_DATA,
   type PortfolioStageId,
+  type SkillCategoryId,
   type SkillItem,
 } from '../data/portfolioData';
 
@@ -23,10 +24,11 @@ interface CardState {
   stageProgress: number;
   el: HTMLElement;
   resetBtn: HTMLButtonElement | null;
-  offsetX: number;
-  offsetY: number;
-  customWidth: number | null;
-  customHeight: number | null;
+  pinned: boolean; // once dragged or resized, explicitly pinned with left/top for bug-free PC window behavior
+  left: number;
+  top: number;
+  width: number | null;
+  height: number | null;
 }
 
 export function createPortfolioOverlay(
@@ -136,19 +138,40 @@ export function createPortfolioOverlay(
       stageProgress,
       el: card,
       resetBtn,
-      offsetX: 0,
-      offsetY: 0,
-      customWidth: null,
-      customHeight: null,
+      pinned: false,
+      left: 0,
+      top: 0,
+      width: null,
+      height: null,
     };
     cards.push(state);
 
     const updateResetVisibility = () => {
-      const modified =
-        Math.hypot(state.offsetX, state.offsetY) > 6 ||
-        state.customWidth !== null ||
-        state.customHeight !== null;
-      resetBtn.classList.toggle('is-visible', modified);
+      resetBtn.classList.toggle('is-visible', state.pinned);
+    };
+
+    /**
+     * Converts any CSS-anchored card (right/bottom/center) into explicit left/top pixel coordinates
+     * matching Experience's rock-solid top-left window coordinate space before dragging or resizing.
+     */
+    const ensurePinnedTopLeft = () => {
+      if (state.pinned) return;
+      const rect = card.getBoundingClientRect();
+      state.pinned = true;
+      state.left = rect.left;
+      state.top = rect.top;
+      state.width = rect.width;
+      state.height = rect.height;
+
+      card.classList.add('is-pinned');
+      card.style.left = `${Math.round(rect.left)}px`;
+      card.style.top = `${Math.round(rect.top)}px`;
+      card.style.right = 'auto';
+      card.style.bottom = 'auto';
+      card.style.margin = '0';
+      card.style.width = `${Math.round(rect.width)}px`;
+      card.style.height = `${Math.round(rect.height)}px`;
+      updateResetVisibility();
     };
 
     // Stop pointerdown from orbiting the 3D canvas; NEVER stop wheel so scrolling always drives camera!
@@ -158,30 +181,29 @@ export function createPortfolioOverlay(
 
     // Enable smooth manual dragging from the card header (or non-button background)
     let dragging = false;
-    let startX = 0;
-    let startY = 0;
-    let originX = 0;
-    let originY = 0;
+    let dragStartX = 0;
+    let dragStartY = 0;
+    let dragOriginLeft = 0;
+    let dragOriginTop = 0;
 
-    // Enable PC-browser-style 8-direction window resizing (width & height)
+    // Enable PC-browser-style 8-direction window resizing (width & height, identical behavior on ALL cards)
     let resizingDir: string | null = null;
     let resizeStartX = 0;
     let resizeStartY = 0;
+    let resizeStartLeft = 0;
+    let resizeStartTop = 0;
     let resizeStartW = 0;
     let resizeStartH = 0;
-    let resizeStartOffsetX = 0;
-    let resizeStartOffsetY = 0;
-    let isRightAnchored = false;
-    let isBottomAnchored = false;
 
     const beginDrag = (e: PointerEvent) => {
       const target = e.target as HTMLElement | null;
-      if (target?.closest('button, a, input, .pf-resize-handle')) return;
+      if (target?.closest('button, a, input, label, .pf-resize-handle, .pf-filter-menu')) return;
+      ensurePinnedTopLeft();
       dragging = true;
-      startX = e.clientX;
-      startY = e.clientY;
-      originX = state.offsetX;
-      originY = state.offsetY;
+      dragStartX = e.clientX;
+      dragStartY = e.clientY;
+      dragOriginLeft = state.left;
+      dragOriginTop = state.top;
       card.classList.add('is-dragging');
       header.setPointerCapture?.(e.pointerId);
       e.preventDefault();
@@ -189,7 +211,7 @@ export function createPortfolioOverlay(
 
     header.addEventListener('pointerdown', beginDrag);
     card.addEventListener('pointerdown', (e) => {
-      if (!(e.target as HTMLElement | null)?.closest('button, a, input, .pf-resize-handle')) {
+      if (!(e.target as HTMLElement | null)?.closest('button, a, input, label, .pf-resize-handle, .pf-filter-menu')) {
         beginDrag(e);
       }
     });
@@ -198,17 +220,14 @@ export function createPortfolioOverlay(
       handle.addEventListener('pointerdown', (e) => {
         e.stopPropagation();
         e.preventDefault();
+        ensurePinnedTopLeft();
         resizingDir = handle.dataset.resize ?? 'se';
-        const rect = card.getBoundingClientRect();
-        const cs = window.getComputedStyle(card);
-        isRightAnchored = cs.right !== 'auto' && cs.left === 'auto';
-        isBottomAnchored = cs.bottom !== 'auto' && cs.top === 'auto';
         resizeStartX = e.clientX;
         resizeStartY = e.clientY;
-        resizeStartW = rect.width;
-        resizeStartH = rect.height;
-        resizeStartOffsetX = state.offsetX;
-        resizeStartOffsetY = state.offsetY;
+        resizeStartLeft = state.left;
+        resizeStartTop = state.top;
+        resizeStartW = state.width ?? card.getBoundingClientRect().width;
+        resizeStartH = state.height ?? card.getBoundingClientRect().height;
         card.classList.add('is-resizing');
         handle.setPointerCapture?.(e.pointerId);
       });
@@ -218,63 +237,59 @@ export function createPortfolioOverlay(
       if (resizingDir) {
         const dx = e.clientX - resizeStartX;
         const dy = e.clientY - resizeStartY;
+        const pad = 12;
         const minW = 280;
-        const maxW = Math.max(360, window.innerWidth - 28);
         const minH = 170;
-        const maxH = Math.max(240, window.innerHeight - 96);
 
+        let nextLeft = resizeStartLeft;
+        let nextTop = resizeStartTop;
         let nextW = resizeStartW;
         let nextH = resizeStartH;
-        let nextOffX = resizeStartOffsetX;
-        let nextOffY = resizeStartOffsetY;
 
         if (resizingDir.includes('e')) {
+          const maxW = Math.max(minW, window.innerWidth - resizeStartLeft - pad);
           nextW = Math.max(minW, Math.min(maxW, resizeStartW + dx));
-          if (isRightAnchored) {
-            nextOffX = resizeStartOffsetX + (nextW - resizeStartW);
-          }
         }
         if (resizingDir.includes('w')) {
+          const rightEdge = resizeStartLeft + resizeStartW;
+          const maxW = Math.max(minW, rightEdge - pad);
           nextW = Math.max(minW, Math.min(maxW, resizeStartW - dx));
-          if (!isRightAnchored) {
-            nextOffX = resizeStartOffsetX - (nextW - resizeStartW);
-          }
+          nextLeft = rightEdge - nextW;
         }
         if (resizingDir.includes('s')) {
+          const maxH = Math.max(minH, window.innerHeight - resizeStartTop - pad);
           nextH = Math.max(minH, Math.min(maxH, resizeStartH + dy));
-          if (isBottomAnchored) {
-            nextOffY = resizeStartOffsetY + (nextH - resizeStartH);
-          }
         }
         if (resizingDir.includes('n')) {
+          const bottomEdge = resizeStartTop + resizeStartH;
+          const maxH = Math.max(minH, bottomEdge - 74); // stay clear of top navigation map
           nextH = Math.max(minH, Math.min(maxH, resizeStartH - dy));
-          if (!isBottomAnchored) {
-            nextOffY = resizeStartOffsetY - (nextH - resizeStartH);
-          }
+          nextTop = bottomEdge - nextH;
         }
 
-        state.customWidth = nextW;
-        state.customHeight = nextH;
-        state.offsetX = nextOffX;
-        state.offsetY = nextOffY;
+        state.left = nextLeft;
+        state.top = nextTop;
+        state.width = nextW;
+        state.height = nextH;
 
+        card.style.left = `${Math.round(nextLeft)}px`;
+        card.style.top = `${Math.round(nextTop)}px`;
         card.style.width = `${Math.round(nextW)}px`;
         card.style.height = `${Math.round(nextH)}px`;
-        card.style.setProperty('--drag-x', `${Math.round(nextOffX)}px`);
-        card.style.setProperty('--drag-y', `${Math.round(nextOffY)}px`);
         updateResetVisibility();
         return;
       }
 
       if (!dragging) return;
-      const dx = e.clientX - startX;
-      const dy = e.clientY - startY;
-      const maxX = Math.max(120, window.innerWidth * 0.48);
-      const maxY = Math.max(100, window.innerHeight * 0.42);
-      state.offsetX = Math.max(-maxX, Math.min(maxX, originX + dx));
-      state.offsetY = Math.max(-maxY, Math.min(maxY, originY + dy));
-      card.style.setProperty('--drag-x', `${state.offsetX}px`);
-      card.style.setProperty('--drag-y', `${state.offsetY}px`);
+      const dx = e.clientX - dragStartX;
+      const dy = e.clientY - dragStartY;
+      const w = state.width ?? card.getBoundingClientRect().width;
+      const h = state.height ?? card.getBoundingClientRect().height;
+      const pad = 12;
+      state.left = Math.max(pad, Math.min(window.innerWidth - w - pad, dragOriginLeft + dx));
+      state.top = Math.max(72, Math.min(window.innerHeight - h - pad, dragOriginTop + dy));
+      card.style.left = `${Math.round(state.left)}px`;
+      card.style.top = `${Math.round(state.top)}px`;
       updateResetVisibility();
     });
 
@@ -291,14 +306,19 @@ export function createPortfolioOverlay(
 
     resetBtn.addEventListener('click', (e) => {
       e.stopPropagation();
-      state.offsetX = 0;
-      state.offsetY = 0;
-      state.customWidth = null;
-      state.customHeight = null;
+      state.pinned = false;
+      state.left = 0;
+      state.top = 0;
+      state.width = null;
+      state.height = null;
+      card.classList.remove('is-pinned');
+      card.style.left = '';
+      card.style.top = '';
+      card.style.right = '';
+      card.style.bottom = '';
+      card.style.margin = '';
       card.style.width = '';
       card.style.height = '';
-      card.style.setProperty('--drag-x', '0px');
-      card.style.setProperty('--drag-y', '0px');
       updateResetVisibility();
     });
 
@@ -466,32 +486,126 @@ export function createPortfolioOverlay(
     eduBody.innerHTML = renderEducationBody();
   });
 
-  // --- Stage 6: Skills (bird's-eye view, compact clickable skill icons -> full-screen detail modal) ---
+  // --- Stage 6: Skills (bird's-eye view, multi-select category dropdown defaulting to Programming Languages) ---
+  const selectedSkillCategories = new Set<SkillCategoryId>(data.defaultSkillCategories);
+  let filterDropdownOpen = false;
+
+  const getFilterSummaryText = (): string => {
+    if (selectedSkillCategories.size === 0) return 'None selected';
+    if (selectedSkillCategories.size === data.skillCategories.length) return 'All Categories';
+    if (selectedSkillCategories.size === 1) {
+      const onlyId = Array.from(selectedSkillCategories)[0];
+      return data.skillCategories.find((c) => c.id === onlyId)?.label ?? '1 selected';
+    }
+    return `${selectedSkillCategories.size} Categories`;
+  };
+
+  const renderSkillsBody = () => {
+    const filteredSkills = data.skills.filter((sk) => selectedSkillCategories.has(sk.category));
+    return `
+      <div class="pf-skills-toolbar">
+        <div class="pf-filter-dropdown${filterDropdownOpen ? ' is-open' : ''}">
+          <button
+            type="button"
+            class="pf-filter-trigger"
+            id="pf-skill-filter-btn"
+            aria-haspopup="true"
+            aria-expanded="${filterDropdownOpen}"
+          >
+            <span class="pf-filter-trigger-label">Filter: <strong>${getFilterSummaryText()}</strong></span>
+            <span class="pf-filter-caret" aria-hidden="true">▾</span>
+          </button>
+          <div class="pf-filter-menu" role="menu" aria-label="Filter skills by category">
+            ${data.skillCategories
+              .map((cat) => {
+                const checked = selectedSkillCategories.has(cat.id);
+                const count = data.skills.filter((s) => s.category === cat.id).length;
+                return `
+                  <label class="pf-filter-option">
+                    <input
+                      type="checkbox"
+                      class="pf-filter-check"
+                      data-cat-id="${cat.id}"
+                      ${checked ? 'checked' : ''}
+                    />
+                    <span class="pf-filter-opt-text">${cat.label}</span>
+                    <span class="pf-filter-opt-count">${count}</span>
+                  </label>`;
+              })
+              .join('')}
+          </div>
+        </div>
+        <span class="pf-skills-count">${filteredSkills.length} shown</span>
+      </div>
+      ${
+        filteredSkills.length === 0
+          ? `<p class="pf-skills-empty">Select at least one category in Filter to view skills.</p>`
+          : `<div class="pf-skills-grid">
+              ${filteredSkills
+                .map(
+                  (sk) => `
+                <button
+                  type="button"
+                  class="pf-skill-icon-btn"
+                  data-skill-id="${sk.id}"
+                  title="${sk.name}"
+                  aria-label="Inspect ${sk.name} skill"
+                >
+                  <span class="pf-skill-svg">${sk.iconSvg}</span>
+                  <span class="pf-skill-short">${sk.name}</span>
+                </button>`
+                )
+                .join('')}
+            </div>`
+      }
+    `;
+  };
+
   const skillsCard = registerDraggableCard(
     'skills',
     1.0,
     'pf-card--skills',
     'Skills',
     '06',
-    `<p class="pf-skills-hint">Click any skill icon to inspect full details.</p>
-     <div class="pf-skills-grid">
-       ${data.skills
-         .map(
-           (sk) => `
-         <button
-           type="button"
-           class="pf-skill-icon-btn"
-           data-skill-id="${sk.id}"
-           title="${sk.name}"
-           aria-label="Inspect ${sk.name} skill"
-         >
-           <span class="pf-skill-svg">${sk.iconSvg}</span>
-           <span class="pf-skill-short">${sk.name}</span>
-         </button>`
-         )
-         .join('')}
-     </div>`
+    renderSkillsBody()
   );
+  const skillsBody = skillsCard.querySelector<HTMLElement>('.pf-card-body')!;
+
+  const rerenderSkills = () => {
+    skillsBody.innerHTML = renderSkillsBody();
+  };
+
+  skillsBody.addEventListener('click', (e) => {
+    const trigger = (e.target as HTMLElement | null)?.closest<HTMLButtonElement>('#pf-skill-filter-btn');
+    if (trigger) {
+      e.stopPropagation();
+      filterDropdownOpen = !filterDropdownOpen;
+      rerenderSkills();
+      return;
+    }
+  });
+
+  skillsBody.addEventListener('change', (e) => {
+    const input = (e.target as HTMLElement | null)?.closest<HTMLInputElement>('.pf-filter-check');
+    if (!input) return;
+    const catId = input.dataset.catId as SkillCategoryId | undefined;
+    if (!catId) return;
+    if (input.checked) {
+      selectedSkillCategories.add(catId);
+    } else {
+      selectedSkillCategories.delete(catId);
+    }
+    rerenderSkills();
+  });
+
+  // Close the skills dropdown when clicking outside of it
+  window.addEventListener('pointerdown', (e) => {
+    if (!filterDropdownOpen) return;
+    if (!(e.target as HTMLElement | null)?.closest('.pf-filter-dropdown')) {
+      filterDropdownOpen = false;
+      rerenderSkills();
+    }
+  });
 
   // 3. Full-Screen Skill Expansion Modal
   const modal = document.createElement('div');
@@ -643,9 +757,11 @@ export function createPortfolioOverlay(
         }
 
         const isInteractive = vis > 0.25;
-        // Clip card progressively from bottom edge into full frame as the camera approaches
+        // Clip card progressively from bottom edge into full frame as the camera approaches;
+        // clear clipPath once fully open so dropdown menus can extend cleanly if needed.
         const clipBottom = ((1 - vis) * 100).toFixed(1);
-        card.el.style.clipPath = `inset(0% 0% ${clipBottom}% 0% round 16px)`;
+        card.el.style.clipPath =
+          vis >= 0.995 ? 'none' : `inset(0% 0% ${clipBottom}% 0% round 20px)`;
         card.el.style.opacity = vis.toFixed(3);
         card.el.style.setProperty('--reveal-y', `${((1 - vis) * 18).toFixed(1)}px`);
         card.el.style.setProperty('--reveal-scale', (0.96 + vis * 0.04).toFixed(4));

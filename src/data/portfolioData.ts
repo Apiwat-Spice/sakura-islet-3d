@@ -45,9 +45,17 @@ export interface EducationItem {
   degree: string;
 }
 
+export type SkillCategoryId = 'programming' | 'graphics3d' | 'frameworks';
+
+export interface SkillCategoryMeta {
+  id: SkillCategoryId;
+  label: string;
+}
+
 export interface SkillItem {
   id: string;
   name: string;
+  category: SkillCategoryId;
   color: string;
   firstEncountered: string;
   experienceDuration: string;
@@ -63,6 +71,8 @@ export interface PortfolioContent {
   experiences: ExperienceItem[];
   projects: ProjectItem[];
   education: EducationItem[];
+  skillCategories: SkillCategoryMeta[];
+  defaultSkillCategories: SkillCategoryId[];
   skills: SkillItem[];
 }
 
@@ -190,10 +200,19 @@ export const PORTFOLIO_DATA: PortfolioContent = {
     },
   ],
 
+  skillCategories: [
+    { id: 'programming', label: 'Programming Languages' },
+    { id: 'graphics3d', label: '3D & Graphics' },
+    { id: 'frameworks', label: 'Frameworks & Tools' },
+  ],
+
+  defaultSkillCategories: ['programming'],
+
   skills: [
     {
       id: 'ts',
       name: 'TypeScript',
+      category: 'programming',
       color: '#3178C6',
       firstEncountered: 'First encountered in 2021 during university web engineering coursework.',
       experienceDuration: '5+ years of daily production use',
@@ -202,8 +221,42 @@ export const PORTFOLIO_DATA: PortfolioContent = {
       iconSvg: `<svg viewBox="0 0 32 32" fill="none"><rect x="3" y="3" width="26" height="26" rx="6" fill="#3178C6"/><path d="M9 14.5h8.2M13.1 14.5V24M24.2 16.4c-.6-.9-1.7-1.4-3-1.4-1.7 0-2.8.9-2.8 2.1 0 1.3.9 1.9 2.7 2.4 1.9.5 3.1 1.1 3.1 2.7 0 1.6-1.4 2.7-3.4 2.7-1.7 0-3-.7-3.8-1.9" stroke="#fff" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
     },
     {
+      id: 'js',
+      name: 'JavaScript',
+      category: 'programming',
+      color: '#EAB308',
+      firstEncountered: 'First learned in 2020 when building my very first interactive web pages.',
+      experienceDuration: '6+ years across browser & server',
+      description:
+        'JavaScript was the first web language I picked up in 2020 and I have written it continuously for over 6 years. Deep familiarity with the event loop, Web APIs, and DOM ergonomics lets me craft responsive animations without bloated dependencies. Even in TypeScript projects, clean JS runtime habits keep frame times fast.',
+      iconSvg: `<svg viewBox="0 0 32 32" fill="none"><rect x="3" y="3" width="26" height="26" rx="6" fill="#FACC15"/><path d="M13.5 13.5v8.2c0 1.7-1 2.6-2.5 2.6-1.1 0-1.9-.5-2.4-1.3M23.5 15.8c-.5-.8-1.4-1.3-2.5-1.3-1.5 0-2.4.8-2.4 1.9 0 1.2.8 1.7 2.4 2.2 1.7.5 2.8 1.1 2.8 2.6 0 1.6-1.3 2.7-3.2 2.7-1.6 0-2.8-.7-3.5-1.8" stroke="#1E293B" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+    },
+    {
+      id: 'python',
+      name: 'Python',
+      category: 'programming',
+      color: '#3B82F6',
+      firstEncountered: 'First used in 2020 during introductory computer science classes.',
+      experienceDuration: '6 years for scripting, data & automation',
+      description:
+        'I first wrote Python in 2020 for algorithms and automation tasks and have relied on it for 6 years across asset pipelines and backend prototypes. Its clear syntax makes it ideal for batch-processing textures, building quick APIs, and prototyping AI tools. Whenever I need rapid iteration, Python is my go-to scripting language.',
+      iconSvg: `<svg viewBox="0 0 32 32" fill="none"><path d="M16 5c-4.2 0-4.5 1.8-4.5 3.8v2.5h5v1H9.8C7.4 12.3 5.5 14 5.5 17.2s1.7 4.7 4.1 4.7H11v-2.6c0-2 1.6-3.7 3.7-3.7h4.6c1.8 0 3.2-1.4 3.2-3.2V8.8C22.5 6.8 20.6 5 16 5Z" fill="#3B82F6"/><path d="M16 27c4.2 0 4.5-1.8 4.5-3.8v-2.5h-5v-1h6.7c2.4 0 4.3-1.7 4.3-4.9s-1.7-4.7-4.1-4.7H21v2.6c0 2-1.6 3.7-3.7 3.7h-4.6c-1.8 0-3.2 1.4-3.2 3.2v3.6C9.5 25.2 11.4 27 16 27Z" fill="#FBBF24"/><circle cx="13.6" cy="8.4" r="1.1" fill="#fff"/><circle cx="18.4" cy="23.6" r="1.1" fill="#fff"/></svg>`,
+    },
+    {
+      id: 'glsl',
+      name: 'GLSL Shaders',
+      category: 'programming',
+      color: '#F59E0B',
+      firstEncountered: 'First learned in 2023 while building custom procedural water and sky effects.',
+      experienceDuration: '3+ years writing vertex & fragment shaders',
+      description:
+        'I first wrote custom GLSL shaders in 2023 to animate foliage wind sway and atmospheric gradients, accumulating over 3 years of hands-on GPU shader experience. Working directly in GLSL lets me craft subtle subsurface petal glow, twinkling starfields, and snow accumulation without heavy textures. Shaders turn static geometry into living environments.',
+      iconSvg: `<svg viewBox="0 0 32 32" fill="none"><circle cx="16" cy="16" r="11" stroke="#F59E0B" stroke-width="2.3"/><path d="M9 19c2.5-5 4.5-7 7-3s4.5 2 7-3" stroke="#F59E0B" stroke-width="2.3" stroke-linecap="round"/><circle cx="12" cy="12" r="2" fill="#F59E0B"/></svg>`,
+    },
+    {
       id: 'threejs',
       name: 'Three.js & WebGL',
+      category: 'graphics3d',
       color: '#E67DA1',
       firstEncountered: 'First explored in 2022 while experimenting with generative browser art.',
       experienceDuration: '4 years of real-time 3D development',
@@ -212,18 +265,20 @@ export const PORTFOLIO_DATA: PortfolioContent = {
       iconSvg: `<svg viewBox="0 0 32 32" fill="none"><path d="M16 4L28 25H4L16 4Z" stroke="#E67DA1" stroke-width="2.4" stroke-linejoin="round"/><path d="M16 12L22 23H10L16 12Z" fill="#E67DA1" fill-opacity="0.28" stroke="#E67DA1" stroke-width="1.8" stroke-linejoin="round"/></svg>`,
     },
     {
-      id: 'glsl',
-      name: 'GLSL Shaders',
-      color: '#F59E0B',
-      firstEncountered: 'First learned in 2023 while building custom procedural water and sky effects.',
-      experienceDuration: '3+ years writing vertex & fragment shaders',
+      id: 'blender',
+      name: 'Blender & glTF',
+      category: 'graphics3d',
+      color: '#F97316',
+      firstEncountered: 'First tried in 2022 to prepare lightweight 3D meshes for the web.',
+      experienceDuration: '4 years of 3D asset optimization',
       description:
-        'I first wrote custom GLSL shaders in 2023 to animate foliage wind sway and atmospheric gradients, accumulating over 3 years of hands-on graphics shader experience. Working directly on the GPU lets me craft subtle subsurface petal glow, twinkling starfields, and snow accumulation without heavy textures. Shaders turn static geometry into living environments.',
-      iconSvg: `<svg viewBox="0 0 32 32" fill="none"><circle cx="16" cy="16" r="11" stroke="#F59E0B" stroke-width="2.3"/><path d="M9 19c2.5-5 4.5-7 7-3s4.5 2 7-3" stroke="#F59E0B" stroke-width="2.3" stroke-linecap="round"/><circle cx="12" cy="12" r="2" fill="#F59E0B"/></svg>`,
+        'I first opened Blender in 2022 to inspect and optimize glTF models for Three.js, and have spent 4 years refining web-ready 3D asset workflows. Understanding topology, PBR texture baking, UV seams, and origin alignment helps me integrate external CC0 and Sketchfab models seamlessly. Every mesh is kept lean so scenes stay snappy online.',
+      iconSvg: `<svg viewBox="0 0 32 32" fill="none"><circle cx="17.5" cy="18" r="7.5" stroke="#F97316" stroke-width="2.3"/><circle cx="17.5" cy="18" r="3" fill="#3B82F6"/><path d="M5 14h8M8 9.5l5.5 4.5M8.5 23l3.5-2.5" stroke="#F97316" stroke-width="2.3" stroke-linecap="round"/></svg>`,
     },
     {
       id: 'react',
       name: 'React & Modern UI',
+      category: 'frameworks',
       color: '#06B6D4',
       firstEncountered: 'First used in 2021 for building responsive single-page applications.',
       experienceDuration: '5 years of frontend architecture',
@@ -234,22 +289,13 @@ export const PORTFOLIO_DATA: PortfolioContent = {
     {
       id: 'node',
       name: 'Node.js & Vite',
+      category: 'frameworks',
       color: '#10B981',
       firstEncountered: 'First encountered in 2020 when building automated web build pipelines.',
       experienceDuration: '6 years of JavaScript tooling & APIs',
       description:
         'I first began using Node.js in 2020 to build lightweight backend APIs and CLI scripts, giving me 6 years of full-stack JavaScript experience. Pairing Node tooling with Vite enables near-instant local hot reloads and compact, optimized production bundles. I rely on it daily for asset automation, APIs, and CI workflows.',
       iconSvg: `<svg viewBox="0 0 32 32" fill="none"><path d="M16 3.5L27 9.8v12.4L16 28.5 5 22.2V9.8L16 3.5Z" stroke="#10B981" stroke-width="2.3" stroke-linejoin="round"/><path d="M12.5 20V12l7 8v-8" stroke="#10B981" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
-    },
-    {
-      id: 'blender',
-      name: 'Blender & glTF',
-      color: '#F97316',
-      firstEncountered: 'First tried in 2022 to prepare lightweight 3D meshes for the web.',
-      experienceDuration: '4 years of 3D asset optimization',
-      description:
-        'I first opened Blender in 2022 to inspect and optimize glTF models for Three.js, and have spent 4 years refining web-ready 3D asset workflows. Understanding topology, PBR texture baking, UV seams, and origin alignment helps me integrate external CC0 and Sketchfab models seamlessly. Every mesh is kept lean so scenes stay snappy online.',
-      iconSvg: `<svg viewBox="0 0 32 32" fill="none"><circle cx="17.5" cy="18" r="7.5" stroke="#F97316" stroke-width="2.3"/><circle cx="17.5" cy="18" r="3" fill="#3B82F6"/><path d="M5 14h8M8 9.5l5.5 4.5M8.5 23l3.5-2.5" stroke="#F97316" stroke-width="2.3" stroke-linecap="round"/></svg>`,
     },
   ],
 };
