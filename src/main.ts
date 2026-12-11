@@ -9,7 +9,9 @@ import { createJapaneseLantern } from './scene/lantern';
 import { createPerchedYellowBird } from './scene/yellowBird';
 import { createAmbientParticles } from './scene/particles';
 import { createSeasonWeights, stepSeasonWeights, type Season } from './scene/seasons';
+import { createPortfolioCameraTour } from './scene/cameraTour';
 import { createDayNightControlPanel } from './ui/controlPanel';
+import { createPortfolioOverlay } from './ui/portfolioOverlay';
 
 async function bootstrap(): Promise<void> {
   const canvas = document.getElementById('scene-canvas') as HTMLCanvasElement;
@@ -32,24 +34,24 @@ async function bootstrap(): Promise<void> {
 
   const scene = new THREE.Scene();
 
-  // Camera framed to echo the iconic symmetrical reflection composition
+  // Camera starts at Stage 1: distant low-angle perspective capturing both reflections/shadows and full tree
   const camera = new THREE.PerspectiveCamera(
     42,
     window.innerWidth / window.innerHeight,
     0.1,
     600
   );
-  camera.position.set(0.15, 2.35, 11.4);
+  camera.position.set(0.15, 1.62, 13.8);
 
   // Smooth damped OrbitControls: zoom in/out + full 360° rotation, clamped above water
   const controls = new OrbitControls(camera, renderer.domElement);
-  controls.target.set(0, 1.55, 0);
+  controls.target.set(0, 1.32, 0);
   controls.enableDamping = true;
   controls.dampingFactor = 0.055;
   controls.enablePan = false;
-  controls.minDistance = 4.2;
-  controls.maxDistance = 24;
-  controls.minPolarAngle = 0.14;
+  controls.minDistance = 2.6;
+  controls.maxDistance = 26;
+  controls.minPolarAngle = 0.08;
   controls.maxPolarAngle = Math.PI * 0.492; // Stay above water surface for clean mirror reflections
   controls.rotateSpeed = 0.72;
   controls.zoomSpeed = 0.9;
@@ -123,52 +125,43 @@ async function bootstrap(): Promise<void> {
     }
   });
 
-  // Camera mode: checkbox unchecked (0) = Scroll-only guided orbit to behind close-up;
-  // checkbox checked (1) = Free OrbitControls camera.
+  // Camera mode: checkbox unchecked (0) = Scroll-only 6-stage portfolio camera tour;
+  // checkbox checked (1) = Free OrbitControls camera (still able to view sections via top nav).
   let freeCamera = false;
   controls.enabled = freeCamera;
   document.body.classList.toggle('mode-scroll', !freeCamera);
 
-  // Cinematic scroll camera path: starts at front hero view (t=0),
-  // rotates smoothly around the side, and finishes in a close-up behind the tree (t=1).
-  const scrollPosCurve = new THREE.CatmullRomCurve3(
-    [
-      new THREE.Vector3(0.15, 2.35, 11.4),   // Front hero reflection view
-      new THREE.Vector3(7.6, 2.65, 6.2),     // Sweeping front-right
-      new THREE.Vector3(7.2, 2.42, -2.5),    // Wrapping around the flank
-      new THREE.Vector3(3.1, 1.98, -4.65),   // Closing in behind the islet
-      new THREE.Vector3(-0.36, 1.52, -3.4),  // Final intimate close-up behind the trunk & love carving
-    ],
-    false,
-    'catmullrom',
-    0.5
-  );
-
-  const scrollTargetCurve = new THREE.CatmullRomCurve3(
-    [
-      new THREE.Vector3(0.0, 1.55, 0.0),
-      new THREE.Vector3(0.0, 1.65, 0.0),
-      new THREE.Vector3(-0.28, 1.28, 0.06),
-    ],
-    false,
-    'catmullrom',
-    0.5
-  );
+  // 6-stage cinematic portfolio camera choreography:
+  // 0.0 Overview -> 0.2 Lantern (About Me) -> 0.4 Bird (Experience) ->
+  // 0.6 Behind Tree (Projects) -> 0.8 Climb Trunk (Education) -> 1.0 Bird's-Eye (Skills)
+  const cameraTour = createPortfolioCameraTour();
 
   let targetScrollProgress = 0;
   let currentScrollProgress = 0;
   const desiredCamPos = new THREE.Vector3();
   const desiredLookAt = new THREE.Vector3();
 
-  // Mouse wheel drives scroll camera when in Scroll Mode (0)
+  const portfolioOverlay = createPortfolioOverlay({
+    onSelectStage(stageId, progress) {
+      if (freeCamera) {
+        // In Free Cam, allow users to view any section card freely while orbiting
+        portfolioOverlay.setActiveStageForFreeCam(stageId);
+      } else {
+        targetScrollProgress = progress;
+      }
+    },
+  });
+
+  // Mouse wheel is dedicated exclusively to 3D camera movement in Scroll Mode (0),
+  // even when hovering over portfolio cards (only paused inside the bottom-right config or full-screen modal).
   window.addEventListener(
     'wheel',
     (e) => {
-      if (freeCamera) return;
+      if (freeCamera || portfolioOverlay.isModalOpen()) return;
       if ((e.target as HTMLElement | null)?.closest('.dn-panel')) return;
       e.preventDefault();
       targetScrollProgress = THREE.MathUtils.clamp(
-        targetScrollProgress + e.deltaY * 0.00055,
+        targetScrollProgress + e.deltaY * 0.00024,
         0,
         1
       );
@@ -181,7 +174,7 @@ async function bootstrap(): Promise<void> {
   canvas.addEventListener(
     'touchstart',
     (e) => {
-      if (freeCamera || e.touches.length !== 1) return;
+      if (freeCamera || portfolioOverlay.isModalOpen() || e.touches.length !== 1) return;
       lastTouchY = e.touches[0].clientY;
     },
     { passive: true }
@@ -189,12 +182,12 @@ async function bootstrap(): Promise<void> {
   canvas.addEventListener(
     'touchmove',
     (e) => {
-      if (freeCamera || e.touches.length !== 1 || lastTouchY === null) return;
+      if (freeCamera || portfolioOverlay.isModalOpen() || e.touches.length !== 1 || lastTouchY === null) return;
       e.preventDefault();
       const dy = lastTouchY - e.touches[0].clientY;
       lastTouchY = e.touches[0].clientY;
       targetScrollProgress = THREE.MathUtils.clamp(
-        targetScrollProgress + dy * 0.0022,
+        targetScrollProgress + dy * 0.00095,
         0,
         1
       );
@@ -243,9 +236,12 @@ async function bootstrap(): Promise<void> {
         controls.enabled = enabled;
         document.body.classList.toggle('mode-scroll', !enabled);
         if (enabled) {
-          // Preserve current camera framing seamlessly when unlocking Free Camera
-          scrollTargetCurve.getPointAt(currentScrollProgress, controls.target);
+          // Preserve current camera framing & sync current scroll stage into Free Cam viewer
+          cameraTour.sample(currentScrollProgress, desiredCamPos, controls.target);
           controls.update();
+          const stages = ['intro', 'about', 'experience', 'projects', 'education', 'skills'] as const;
+          const idx = Math.round(currentScrollProgress * (stages.length - 1));
+          portfolioOverlay.setActiveStageForFreeCam(stages[Math.max(0, Math.min(stages.length - 1, idx))]);
         }
       },
       onSeasonChange(season) {
@@ -330,16 +326,16 @@ async function bootstrap(): Promise<void> {
     if (freeCamera) {
       controls.update();
     } else {
-      // Smooth damped camera travel along the front -> side -> behind close-up rail
-      const ease = 1 - Math.exp(-delta * 6.0);
+      // Smooth damped camera travel along the 6-stage portfolio camera tour
+      const ease = 1 - Math.exp(-delta * 5.2);
       currentScrollProgress += (targetScrollProgress - currentScrollProgress) * ease;
-      scrollPosCurve.getPointAt(currentScrollProgress, desiredCamPos);
-      scrollTargetCurve.getPointAt(currentScrollProgress, desiredLookAt);
-      camera.position.lerp(desiredCamPos, Math.min(1, delta * 7.5));
-      controls.target.lerp(desiredLookAt, Math.min(1, delta * 7.5));
+      cameraTour.sample(currentScrollProgress, desiredCamPos, desiredLookAt);
+      camera.position.lerp(desiredCamPos, Math.min(1, delta * 7.2));
+      controls.target.lerp(desiredLookAt, Math.min(1, delta * 7.2));
       camera.lookAt(controls.target);
     }
 
+    portfolioOverlay.update(currentScrollProgress, freeCamera);
     renderer.render(scene, camera);
   };
 

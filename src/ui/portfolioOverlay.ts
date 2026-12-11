@@ -1,0 +1,545 @@
+import {
+  PORTFOLIO_DATA,
+  type PortfolioStageId,
+  type SkillItem,
+} from '../data/portfolioData';
+
+export interface PortfolioOverlayCallbacks {
+  onSelectStage: (stageId: PortfolioStageId, progress: number) => void;
+}
+
+export interface PortfolioOverlayHandle {
+  update: (scrollProgress: number, freeCamera: boolean) => void;
+  setActiveStageForFreeCam: (stageId: PortfolioStageId) => void;
+  isModalOpen: () => boolean;
+}
+
+const DRAG_GRIP_SVG = `<svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><circle cx="5.5" cy="4" r="1.2"/><circle cx="10.5" cy="4" r="1.2"/><circle cx="5.5" cy="8" r="1.2"/><circle cx="10.5" cy="8" r="1.2"/><circle cx="5.5" cy="12" r="1.2"/><circle cx="10.5" cy="12" r="1.2"/></svg>`;
+const RESET_SVG = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>`;
+const CLOSE_SVG = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>`;
+
+interface CardState {
+  stageId: PortfolioStageId;
+  stageProgress: number;
+  el: HTMLElement;
+  resetBtn: HTMLButtonElement | null;
+  offsetX: number;
+  offsetY: number;
+}
+
+export function createPortfolioOverlay(
+  callbacks: PortfolioOverlayCallbacks
+): PortfolioOverlayHandle {
+  const app = document.getElementById('app') ?? document.body;
+  const data = PORTFOLIO_DATA;
+
+  // 1. Top Navigation Map (Image 1 style: horizontal line + 6 labeled nodes with enlarged active dot)
+  const nav = document.createElement('nav');
+  nav.className = 'pf-nav';
+  nav.setAttribute('aria-label', 'Portfolio sections');
+  nav.innerHTML = `
+    <div class="pf-nav-inner">
+      <div class="pf-nav-track">
+        <div class="pf-nav-fill" id="pf-nav-fill"></div>
+      </div>
+      <div class="pf-nav-nodes">
+        ${data.stages
+          .map(
+            (st, idx) => `
+          <button
+            type="button"
+            class="pf-nav-node${idx === 0 ? ' is-active' : ''}"
+            data-stage="${st.id}"
+            data-progress="${st.progress}"
+            aria-label="${st.label}"
+          >
+            <span class="pf-nav-label">${st.label}</span>
+            <span class="pf-nav-dot"></span>
+          </button>`
+          )
+          .join('')}
+      </div>
+    </div>
+  `;
+  app.appendChild(nav);
+
+  const navFill = nav.querySelector<HTMLDivElement>('#pf-nav-fill')!;
+  const navBtns = Array.from(nav.querySelectorAll<HTMLButtonElement>('.pf-nav-node'));
+
+  nav.addEventListener('pointerdown', (e) => e.stopPropagation());
+
+  // 2. Stage Layer Container (holds all clip-revealed, draggable portfolio section cards)
+  const layer = document.createElement('div');
+  layer.className = 'pf-stage-layer';
+  app.appendChild(layer);
+
+  // Intro minimal hero cue (Stage 1)
+  const introEl = document.createElement('div');
+  introEl.className = 'pf-intro-hero';
+  introEl.innerHTML = `
+    <div class="pf-intro-name">${data.ownerName}</div>
+    <div class="pf-intro-sub">${data.tagline}</div>
+    <div class="pf-scroll-cue">
+      <span>Scroll to explore</span>
+      <span class="pf-scroll-arrow" aria-hidden="true">↓</span>
+    </div>
+  `;
+  layer.appendChild(introEl);
+
+  const cards: CardState[] = [];
+
+  const registerDraggableCard = (
+    stageId: PortfolioStageId,
+    stageProgress: number,
+    anchorClass: string,
+    title: string,
+    badge: string,
+    bodyHtml: string
+  ): HTMLElement => {
+    const card = document.createElement('section');
+    card.className = `pf-card ${anchorClass}`;
+    card.dataset.stage = stageId;
+    card.setAttribute('aria-label', title);
+    card.innerHTML = `
+      <header class="pf-card-header" title="Drag to reposition">
+        <div class="pf-card-title-group">
+          <span class="pf-drag-grip">${DRAG_GRIP_SVG}</span>
+          <span class="pf-card-badge">${badge}</span>
+          <h2 class="pf-card-title">${title}</h2>
+        </div>
+        <button type="button" class="pf-reset-pos-btn" title="Reset card position" aria-label="Reset card position">
+          ${RESET_SVG}
+        </button>
+      </header>
+      <div class="pf-card-body">
+        ${bodyHtml}
+      </div>
+    `;
+    layer.appendChild(card);
+
+    const header = card.querySelector<HTMLElement>('.pf-card-header')!;
+    const resetBtn = card.querySelector<HTMLButtonElement>('.pf-reset-pos-btn')!;
+
+    const state: CardState = {
+      stageId,
+      stageProgress,
+      el: card,
+      resetBtn,
+      offsetX: 0,
+      offsetY: 0,
+    };
+    cards.push(state);
+
+    // Stop pointerdown from orbiting the 3D canvas; NEVER stop wheel so scrolling always drives camera!
+    card.addEventListener('pointerdown', (e) => {
+      e.stopPropagation();
+    });
+
+    // Enable smooth manual dragging from the card header (or non-button background)
+    let dragging = false;
+    let startX = 0;
+    let startY = 0;
+    let originX = 0;
+    let originY = 0;
+
+    const beginDrag = (e: PointerEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (target?.closest('button, a, input')) return;
+      dragging = true;
+      startX = e.clientX;
+      startY = e.clientY;
+      originX = state.offsetX;
+      originY = state.offsetY;
+      card.classList.add('is-dragging');
+      header.setPointerCapture?.(e.pointerId);
+      e.preventDefault();
+    };
+
+    header.addEventListener('pointerdown', beginDrag);
+    card.addEventListener('pointerdown', (e) => {
+      // Allow dragging anywhere on the card surface that isn't a button/interactive control
+      if (!(e.target as HTMLElement | null)?.closest('button, a, input')) {
+        beginDrag(e);
+      }
+    });
+
+    window.addEventListener('pointermove', (e) => {
+      if (!dragging) return;
+      const dx = e.clientX - startX;
+      const dy = e.clientY - startY;
+      const maxX = Math.max(120, window.innerWidth * 0.48);
+      const maxY = Math.max(100, window.innerHeight * 0.42);
+      state.offsetX = Math.max(-maxX, Math.min(maxX, originX + dx));
+      state.offsetY = Math.max(-maxY, Math.min(maxY, originY + dy));
+      card.style.setProperty('--drag-x', `${state.offsetX}px`);
+      card.style.setProperty('--drag-y', `${state.offsetY}px`);
+      resetBtn.classList.toggle('is-visible', Math.hypot(state.offsetX, state.offsetY) > 6);
+    });
+
+    window.addEventListener('pointerup', () => {
+      if (dragging) {
+        dragging = false;
+        card.classList.remove('is-dragging');
+      }
+    });
+
+    resetBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      state.offsetX = 0;
+      state.offsetY = 0;
+      card.style.setProperty('--drag-x', '0px');
+      card.style.setProperty('--drag-y', '0px');
+      resetBtn.classList.remove('is-visible');
+    });
+
+    return card;
+  };
+
+  // --- Stage 2: About Me (compact 3-line container on RIGHT of the lantern) ---
+  registerDraggableCard(
+    'about',
+    0.2,
+    'pf-card--about',
+    data.about.heading,
+    '02',
+    `<div class="pf-about-lines">
+      ${data.about.lines.map((line) => `<p>${line}</p>`).join('')}
+    </div>`
+  );
+
+  // --- Stage 3: Experience (on LEFT while yellow bird is on RIGHT) ---
+  let expIndex = 0;
+  const renderExperienceBody = () => {
+    const item = data.experiences[expIndex];
+    return `
+      <div class="pf-item-tabs" role="tablist" aria-label="Experience items">
+        ${data.experiences
+          .map(
+            (ex, idx) => `
+          <button type="button" class="pf-item-tab${idx === expIndex ? ' is-active' : ''}" data-exp-idx="${idx}">
+            ${ex.year}
+          </button>`
+          )
+          .join('')}
+      </div>
+      <div class="pf-entry">
+        <div class="pf-entry-meta">${item.year} · ${item.role}</div>
+        <h3 class="pf-entry-heading">${item.company}</h3>
+        <div class="pf-field">
+          <span class="pf-field-label">Responsibilities</span>
+          <p>${item.responsibilities}</p>
+        </div>
+        <div class="pf-field">
+          <span class="pf-field-label">Key Contributions</span>
+          <p>${item.contributions}</p>
+        </div>
+      </div>
+    `;
+  };
+
+  const expCard = registerDraggableCard(
+    'experience',
+    0.4,
+    'pf-card--experience',
+    'Experience',
+    '03',
+    renderExperienceBody()
+  );
+  const expBody = expCard.querySelector<HTMLElement>('.pf-card-body')!;
+  expBody.addEventListener('click', (e) => {
+    const btn = (e.target as HTMLElement | null)?.closest<HTMLButtonElement>('[data-exp-idx]');
+    if (!btn) return;
+    expIndex = Number(btn.dataset.expIdx ?? 0);
+    expBody.innerHTML = renderExperienceBody();
+  });
+
+  // --- Stage 4: Projects (behind the tree, revealing carving + project card) ---
+  let projIndex = 0;
+  const renderProjectsBody = () => {
+    const item = data.projects[projIndex];
+    return `
+      <div class="pf-item-tabs" role="tablist" aria-label="Projects">
+        ${data.projects
+          .map(
+            (pr, idx) => `
+          <button type="button" class="pf-item-tab${idx === projIndex ? ' is-active' : ''}" data-proj-idx="${idx}">
+            ${pr.year} · #${idx + 1}
+          </button>`
+          )
+          .join('')}
+      </div>
+      <div class="pf-entry">
+        <div class="pf-entry-meta">${item.year}</div>
+        <h3 class="pf-entry-heading">${item.title}</h3>
+        <div class="pf-field">
+          <span class="pf-field-label">Problem</span>
+          <p>${item.problem}</p>
+        </div>
+        <div class="pf-field">
+          <span class="pf-field-label">Solution</span>
+          <p>${item.solution}</p>
+        </div>
+        <div class="pf-field">
+          <span class="pf-field-label">Summary</span>
+          <p>${item.summary}</p>
+        </div>
+      </div>
+    `;
+  };
+
+  const projCard = registerDraggableCard(
+    'projects',
+    0.6,
+    'pf-card--projects',
+    'Projects',
+    '04',
+    renderProjectsBody()
+  );
+  const projBody = projCard.querySelector<HTMLElement>('.pf-card-body')!;
+  projBody.addEventListener('click', (e) => {
+    const btn = (e.target as HTMLElement | null)?.closest<HTMLButtonElement>('[data-proj-idx]');
+    if (!btn) return;
+    projIndex = Number(btn.dataset.projIdx ?? 0);
+    projBody.innerHTML = renderProjectsBody();
+  });
+
+  // --- Stage 5: Education (climbing the trunk, near the upper branches) ---
+  let eduIndex = 0;
+  const renderEducationBody = () => {
+    const item = data.education[eduIndex];
+    return `
+      <div class="pf-item-tabs" role="tablist" aria-label="Education items">
+        ${data.education
+          .map(
+            (ed, idx) => `
+          <button type="button" class="pf-item-tab${idx === eduIndex ? ' is-active' : ''}" data-edu-idx="${idx}">
+            ${ed.startYear}–${ed.endYear}
+          </button>`
+          )
+          .join('')}
+      </div>
+      <div class="pf-entry">
+        <div class="pf-entry-meta">${item.startYear} – ${item.endYear}</div>
+        <h3 class="pf-entry-heading">${item.institution}</h3>
+        <div class="pf-edu-grid">
+          <div class="pf-field">
+            <span class="pf-field-label">Faculty</span>
+            <p>${item.faculty}</p>
+          </div>
+          <div class="pf-field">
+            <span class="pf-field-label">Field of Study</span>
+            <p>${item.fieldOfStudy}</p>
+          </div>
+          <div class="pf-field">
+            <span class="pf-field-label">Degree / Qualification</span>
+            <p>${item.degree}</p>
+          </div>
+        </div>
+      </div>
+    `;
+  };
+
+  const eduCard = registerDraggableCard(
+    'education',
+    0.8,
+    'pf-card--education',
+    'Education',
+    '05',
+    renderEducationBody()
+  );
+  const eduBody = eduCard.querySelector<HTMLElement>('.pf-card-body')!;
+  eduBody.addEventListener('click', (e) => {
+    const btn = (e.target as HTMLElement | null)?.closest<HTMLButtonElement>('[data-edu-idx]');
+    if (!btn) return;
+    eduIndex = Number(btn.dataset.eduIdx ?? 0);
+    eduBody.innerHTML = renderEducationBody();
+  });
+
+  // --- Stage 6: Skills (bird's-eye view, compact clickable skill icons -> full-screen detail modal) ---
+  const skillsCard = registerDraggableCard(
+    'skills',
+    1.0,
+    'pf-card--skills',
+    'Skills',
+    '06',
+    `<p class="pf-skills-hint">Click any skill icon to inspect full details.</p>
+     <div class="pf-skills-grid">
+       ${data.skills
+         .map(
+           (sk) => `
+         <button
+           type="button"
+           class="pf-skill-icon-btn"
+           data-skill-id="${sk.id}"
+           title="${sk.name}"
+           aria-label="Inspect ${sk.name} skill"
+         >
+           <span class="pf-skill-svg">${sk.iconSvg}</span>
+           <span class="pf-skill-short">${sk.name}</span>
+         </button>`
+         )
+         .join('')}
+     </div>`
+  );
+
+  // 3. Full-Screen Skill Expansion Modal
+  const modal = document.createElement('div');
+  modal.className = 'pf-skill-modal';
+  modal.setAttribute('role', 'dialog');
+  modal.setAttribute('aria-modal', 'true');
+  modal.setAttribute('aria-hidden', 'true');
+  modal.innerHTML = `
+    <div class="pf-skill-modal-backdrop"></div>
+    <div class="pf-skill-modal-sheet">
+      <button type="button" class="pf-skill-modal-close" aria-label="Close skill details">
+        ${CLOSE_SVG}
+      </button>
+      <div class="pf-skill-modal-icon" id="pf-modal-icon"></div>
+      <h2 class="pf-skill-modal-title" id="pf-modal-title"></h2>
+      <div class="pf-skill-modal-pills">
+        <span class="pf-skill-pill" id="pf-modal-duration"></span>
+        <span class="pf-skill-pill pf-skill-pill--muted" id="pf-modal-first"></span>
+      </div>
+      <p class="pf-skill-modal-desc" id="pf-modal-desc"></p>
+    </div>
+  `;
+  app.appendChild(modal);
+
+  const modalIconEl = modal.querySelector<HTMLElement>('#pf-modal-icon')!;
+  const modalTitleEl = modal.querySelector<HTMLElement>('#pf-modal-title')!;
+  const modalDurationEl = modal.querySelector<HTMLElement>('#pf-modal-duration')!;
+  const modalFirstEl = modal.querySelector<HTMLElement>('#pf-modal-first')!;
+  const modalDescEl = modal.querySelector<HTMLElement>('#pf-modal-desc')!;
+  const modalCloseBtn = modal.querySelector<HTMLButtonElement>('.pf-skill-modal-close')!;
+  const modalBackdrop = modal.querySelector<HTMLElement>('.pf-skill-modal-backdrop')!;
+
+  let modalOpen = false;
+
+  const openSkillModal = (skill: SkillItem) => {
+    modalIconEl.innerHTML = skill.iconSvg;
+    modalIconEl.style.setProperty('--skill-accent', skill.color);
+    modalTitleEl.textContent = skill.name;
+    modalDurationEl.textContent = skill.experienceDuration;
+    modalFirstEl.textContent = skill.firstEncountered;
+    modalDescEl.textContent = skill.description;
+    modalOpen = true;
+    modal.classList.add('is-open');
+    modal.setAttribute('aria-hidden', 'false');
+    modalCloseBtn.focus();
+  };
+
+  const closeSkillModal = () => {
+    if (!modalOpen) return;
+    modalOpen = false;
+    modal.classList.remove('is-open');
+    modal.setAttribute('aria-hidden', 'true');
+  };
+
+  modal.addEventListener('pointerdown', (e) => e.stopPropagation());
+  modal.addEventListener('wheel', (e) => e.stopPropagation(), { passive: true });
+  modalCloseBtn.addEventListener('click', closeSkillModal);
+  modalBackdrop.addEventListener('click', closeSkillModal);
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && modalOpen) closeSkillModal();
+  });
+
+  skillsCard.addEventListener('click', (e) => {
+    const btn = (e.target as HTMLElement | null)?.closest<HTMLButtonElement>('[data-skill-id]');
+    if (!btn) return;
+    const skill = data.skills.find((s) => s.id === btn.dataset.skillId);
+    if (skill) openSkillModal(skill);
+  });
+
+  // Top nav click wiring
+  let freeCamStage: PortfolioStageId = 'intro';
+
+  navBtns.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const stageId = btn.dataset.stage as PortfolioStageId;
+      const progress = Number(btn.dataset.progress ?? 0);
+      freeCamStage = stageId;
+      callbacks.onSelectStage(stageId, progress);
+    });
+  });
+
+  const getNearestStage = (progress: number): PortfolioStageId => {
+    let nearest = data.stages[0];
+    let minDist = Infinity;
+    for (const st of data.stages) {
+      const d = Math.abs(progress - st.progress);
+      if (d < minDist) {
+        minDist = d;
+        nearest = st;
+      }
+    }
+    return nearest.id;
+  };
+
+  return {
+    isModalOpen: () => modalOpen,
+    setActiveStageForFreeCam(stageId: PortfolioStageId) {
+      freeCamStage = stageId;
+    },
+    update(scrollProgress: number, freeCamera: boolean) {
+      const activeStageId = freeCamera ? freeCamStage : getNearestStage(scrollProgress);
+      const activeStageMeta =
+        data.stages.find((s) => s.id === activeStageId) ?? data.stages[0];
+
+      // Update top navigation map progress bar & enlarged active station dot
+      const fillPct = freeCamera
+        ? activeStageMeta.progress * 100
+        : Math.max(0, Math.min(100, scrollProgress * 100));
+      navFill.style.width = `${fillPct.toFixed(2)}%`;
+
+      navBtns.forEach((btn) => {
+        const stId = btn.dataset.stage as PortfolioStageId;
+        const stProg = Number(btn.dataset.progress ?? 0);
+        btn.classList.toggle('is-active', stId === activeStageId);
+        btn.classList.toggle(
+          'is-passed',
+          (freeCamera ? activeStageMeta.progress : scrollProgress) >= stProg - 0.015
+        );
+      });
+
+      // Stage 1 intro welcome cue (visible near t=0 in Scroll Mode or when Overview selected)
+      const introVis = freeCamera
+        ? activeStageId === 'intro'
+          ? 0.85
+          : 0
+        : Math.max(0, 1 - scrollProgress / 0.11);
+      introEl.style.opacity = introVis.toFixed(3);
+      introEl.style.transform = `translate(-50%, ${((1 - introVis) * 14).toFixed(1)}px)`;
+      introEl.style.pointerEvents = introVis > 0.2 ? 'auto' : 'none';
+
+      // Update every portfolio section card with smooth frame-clipped progressive reveal
+      for (const card of cards) {
+        let vis = 0;
+        if (freeCamera) {
+          vis = activeStageId === card.stageId ? 1 : 0;
+        } else {
+          // Gradual reveal as user scrolls closer to this stage stop, peaking cleanly in the center window
+          const dist = Math.abs(scrollProgress - card.stageProgress);
+          const fullRadius = 0.048;
+          const fadeRadius = 0.115;
+          if (dist <= fullRadius) {
+            vis = 1;
+          } else if (dist < fadeRadius) {
+            const t = 1 - (dist - fullRadius) / (fadeRadius - fullRadius);
+            vis = t * t * (3 - 2 * t); // smoothstep
+          } else {
+            vis = 0;
+          }
+        }
+
+        const isInteractive = vis > 0.25;
+        // Clip card progressively from bottom edge into full frame as the camera approaches
+        const clipBottom = ((1 - vis) * 100).toFixed(1);
+        card.el.style.clipPath = `inset(0% 0% ${clipBottom}% 0% round 16px)`;
+        card.el.style.opacity = vis.toFixed(3);
+        card.el.style.setProperty('--reveal-y', `${((1 - vis) * 18).toFixed(1)}px`);
+        card.el.style.setProperty('--reveal-scale', (0.96 + vis * 0.04).toFixed(4));
+        card.el.classList.toggle('is-interactive', isInteractive);
+      }
+    },
+  };
+}
