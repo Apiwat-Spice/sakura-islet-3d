@@ -135,8 +135,8 @@ async function bootstrap(): Promise<void> {
       new THREE.Vector3(0.15, 2.35, 11.4),   // Front hero reflection view
       new THREE.Vector3(7.6, 2.65, 6.2),     // Sweeping front-right
       new THREE.Vector3(7.2, 2.42, -2.5),    // Wrapping around the flank
-      new THREE.Vector3(3.4, 2.15, -5.35),   // Closing in behind the islet
-      new THREE.Vector3(-0.15, 2.02, -5.1),  // Final close-up behind the sakura tree
+      new THREE.Vector3(3.1, 1.98, -4.65),   // Closing in behind the islet
+      new THREE.Vector3(-0.16, 1.56, -3.55), // Final intimate close-up behind the trunk & love carving
     ],
     false,
     'catmullrom',
@@ -146,8 +146,8 @@ async function bootstrap(): Promise<void> {
   const scrollTargetCurve = new THREE.CatmullRomCurve3(
     [
       new THREE.Vector3(0.0, 1.55, 0.0),
-      new THREE.Vector3(0.0, 1.72, 0.0),
-      new THREE.Vector3(0.0, 1.88, 0.1),
+      new THREE.Vector3(0.0, 1.65, 0.0),
+      new THREE.Vector3(-0.08, 1.28, 0.06),
     ],
     false,
     'catmullrom',

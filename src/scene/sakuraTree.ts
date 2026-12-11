@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { DecalGeometry } from 'three/examples/jsm/geometries/DecalGeometry.js';
 
 export interface SakuraTreeHandle {
   group: THREE.Group;
@@ -269,6 +270,171 @@ function createCrossedClusterGeometry(): THREE.BufferGeometry {
   return merged;
 }
 
+/**
+ * Generates a realistic knife-scratched wood carving texture + recessed bump map:
+ * a rustic hand-carved heart with "I Love You" etched inside, revealing warm inner wood.
+ */
+function createLoveCarvingTextures(): { map: THREE.CanvasTexture; bumpMap: THREE.CanvasTexture } {
+  const size = 512;
+  const colorCanvas = document.createElement('canvas');
+  colorCanvas.width = size;
+  colorCanvas.height = size;
+  const ctx = colorCanvas.getContext('2d')!;
+  ctx.clearRect(0, 0, size, size);
+
+  const bumpCanvas = document.createElement('canvas');
+  bumpCanvas.width = size;
+  bumpCanvas.height = size;
+  const bctx = bumpCanvas.getContext('2d')!;
+  bctx.fillStyle = '#808080';
+  bctx.fillRect(0, 0, size, size);
+
+  const rand = createSeededRandom(1402);
+
+  // Helper to draw scratchy, hand-etched multi-pass carved strokes
+  const drawCarvedPath = (
+    points: [number, number][],
+    baseWidth: number,
+    passes = 4
+  ) => {
+    // Subtle dark groove rim shadow first
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = 'rgba(22, 14, 10, 0.55)';
+    ctx.lineWidth = baseWidth + 4;
+    ctx.beginPath();
+    points.forEach(([x, y], idx) => (idx === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y)));
+    ctx.stroke();
+    ctx.restore();
+
+    // Recessed groove in bump map
+    bctx.save();
+    bctx.lineCap = 'round';
+    bctx.lineJoin = 'round';
+    bctx.strokeStyle = '#181818';
+    bctx.lineWidth = baseWidth + 2;
+    bctx.beginPath();
+    points.forEach(([x, y], idx) => (idx === 0 ? bctx.moveTo(x, y) : bctx.lineTo(x, y)));
+    bctx.stroke();
+    bctx.restore();
+
+    // Multi-pass pale exposed wood scratches
+    for (let p = 0; p < passes; p++) {
+      ctx.save();
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      const tone = p % 2 === 0 ? 'rgba(228, 182, 122, 0.82)' : 'rgba(202, 148, 86, 0.72)';
+      ctx.strokeStyle = tone;
+      ctx.lineWidth = Math.max(1.5, baseWidth * (0.45 + rand() * 0.45));
+      ctx.beginPath();
+      points.forEach(([x, y], idx) => {
+        const jx = x + (rand() - 0.5) * 4.5;
+        const jy = y + (rand() - 0.5) * 4.5;
+        if (idx === 0) ctx.moveTo(jx, jy);
+        else ctx.lineTo(jx, jy);
+      });
+      ctx.stroke();
+      ctx.restore();
+    }
+  };
+
+  // 1. Hand-carved heart outline (slightly organic asymmetric shape like the reference photo)
+  const heartPts: [number, number][] = [];
+  const steps = 44;
+  for (let i = 0; i <= steps; i++) {
+    const t = (i / steps) * Math.PI * 2;
+    const hx = 16 * Math.pow(Math.sin(t), 3);
+    const hy = -(13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t));
+    const px = size * 0.5 + hx * 11.4 + (rand() - 0.5) * 3.5;
+    const py = size * 0.47 + hy * 11.8 + (rand() - 0.5) * 3.5;
+    heartPts.push([px, py]);
+  }
+  drawCarvedPath(heartPts, 7.5, 5);
+
+  // Subtle double-etched outer scratch line along top-left & bottom-right of heart
+  const heartEcho: [number, number][] = heartPts.map(([x, y]) => [x + 4, y + 3]);
+  drawCarvedPath(heartEcho.slice(4, 24), 3.2, 2);
+
+  // 2. Hand-scratched "I / Love / You" tilted inside the heart (matching the reference photo)
+  const drawCarvedLetters = (targetCtx: CanvasRenderingContext2D, stroke: string, width: number, jitter: number) => {
+    targetCtx.save();
+    targetCtx.translate(size * 0.5, size * 0.51);
+    targetCtx.rotate(-0.42);
+    targetCtx.lineCap = 'round';
+    targetCtx.lineJoin = 'round';
+    targetCtx.strokeStyle = stroke;
+    targetCtx.lineWidth = width;
+
+    const strokePoly = (pts: [number, number][]) => {
+      targetCtx.beginPath();
+      pts.forEach(([x, y], i) => {
+        const jx = x + (rand() - 0.5) * jitter;
+        const jy = y + (rand() - 0.5) * jitter;
+        if (i === 0) targetCtx.moveTo(jx, jy);
+        else targetCtx.lineTo(jx, jy);
+      });
+      targetCtx.stroke();
+    };
+
+    // "I" (top-left inside heart)
+    strokePoly([[-54, -98], [-22, -98]]);
+    strokePoly([[-38, -98], [-38, -46]]);
+    strokePoly([[-54, -46], [-22, -46]]);
+
+    // "L o v e" (middle line)
+    // L
+    strokePoly([[-92, -32], [-90, 22], [-60, 20]]);
+    // o
+    strokePoly([[-46, -6], [-50, 8], [-42, 20], [-28, 20], [-20, 8], [-24, -6], [-36, -12], [-46, -6]]);
+    // v
+    strokePoly([[-10, -8], [4, 20], [18, -10]]);
+    // e
+    strokePoly([[28, 6], [56, 2], [54, -10], [40, -14], [28, -4], [28, 14], [42, 22], [58, 18]]);
+
+    // "Y o u" (lower line)
+    // Y
+    strokePoly([[-56, 38], [-38, 64], [-20, 36]]);
+    strokePoly([[-38, 64], [-40, 96]]);
+    // o
+    strokePoly([[-12, 58], [-14, 74], [-4, 86], [10, 84], [16, 70], [10, 56], [-4, 54], [-12, 58]]);
+    // u
+    strokePoly([[28, 54], [28, 82], [40, 86], [54, 78], [56, 52], [58, 86]]);
+
+    targetCtx.restore();
+  };
+
+  // Dark carved groove outline + bump groove
+  drawCarvedLetters(ctx, 'rgba(22, 14, 10, 0.58)', 9.5, 1.5);
+  drawCarvedLetters(bctx, '#181818', 7.5, 1.0);
+  // Layered warm exposed inner-wood scratch strokes
+  drawCarvedLetters(ctx, 'rgba(226, 178, 118, 0.85)', 5.6, 2.8);
+  drawCarvedLetters(ctx, 'rgba(242, 204, 148, 0.72)', 3.0, 3.8);
+
+  // 3. Subtle vertical wood-grain distress lines cutting across the carving so it blends into bark
+  ctx.save();
+  ctx.globalCompositeOperation = 'destination-out';
+  ctx.strokeStyle = 'rgba(0, 0, 0, 0.24)';
+  for (let i = 0; i < 65; i++) {
+    const x = rand() * size;
+    ctx.lineWidth = 0.8 + rand() * 1.8;
+    ctx.beginPath();
+    ctx.moveTo(x, 0);
+    ctx.lineTo(x + (rand() - 0.5) * 14, size);
+    ctx.stroke();
+  }
+  ctx.restore();
+
+  const map = new THREE.CanvasTexture(colorCanvas);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.anisotropy = 4;
+
+  const bumpMap = new THREE.CanvasTexture(bumpCanvas);
+  bumpMap.anisotropy = 4;
+
+  return { map, bumpMap };
+}
+
 export async function createSakuraBonsaiTree(textureLoader: THREE.TextureLoader): Promise<SakuraTreeHandle> {
   const group = new THREE.Group();
   group.name = 'SakuraBonsaiTree';
@@ -507,14 +673,64 @@ export async function createSakuraBonsaiTree(textureLoader: THREE.TextureLoader)
   const woodGroup = new THREE.Group();
   woodGroup.name = 'BonsaiTrunkAndBranches';
 
-  for (const spec of branchSpecs) {
+  let mainTrunkMesh: THREE.Mesh | null = null;
+  branchSpecs.forEach((spec, index) => {
     const geom = createTaperedBranchGeometry(spec, rand);
     const mesh = new THREE.Mesh(geom, barkMaterial);
     mesh.castShadow = true;
     mesh.receiveShadow = true;
+    if (index === 0) {
+      mainTrunkMesh = mesh;
+    }
     woodGroup.add(mesh);
-  }
+  });
   group.add(woodGroup);
+
+  // Project the rustic hand-carved "I Love You" heart scratch directly onto the BACK (-Z)
+  // of the main bonsai trunk so it wraps naturally around the curved bark and is revealed
+  // when scrolling behind the tree.
+  if (mainTrunkMesh) {
+    (mainTrunkMesh as THREE.Mesh).updateMatrixWorld(true);
+    const trunkRay = new THREE.Raycaster();
+    // Aim straight into the broad lower-mid rear curve of the main trunk
+    trunkRay.set(new THREE.Vector3(-0.08, 0.96, -2.5), new THREE.Vector3(0, 0, 1));
+    const hits = trunkRay.intersectObject(mainTrunkMesh, false);
+    if (hits.length > 0) {
+      const hit = hits[0];
+      const worldNormal = hit.face
+        ? hit.face.normal.clone().transformDirection((mainTrunkMesh as THREE.Mesh).matrixWorld).normalize()
+        : new THREE.Vector3(0, 0, -1);
+
+      const orientHelper = new THREE.Object3D();
+      orientHelper.position.copy(hit.point);
+      orientHelper.lookAt(hit.point.clone().add(worldNormal));
+
+      const carvingTextures = createLoveCarvingTextures();
+      const decalMat = new THREE.MeshStandardMaterial({
+        map: carvingTextures.map,
+        bumpMap: carvingTextures.bumpMap,
+        bumpScale: 0.028,
+        transparent: true,
+        depthTest: true,
+        depthWrite: false,
+        polygonOffset: true,
+        polygonOffsetFactor: -4,
+        roughness: 0.92,
+        metalness: 0.02,
+      });
+
+      const decalGeom = new DecalGeometry(
+        mainTrunkMesh,
+        hit.point,
+        orientHelper.rotation,
+        new THREE.Vector3(0.36, 0.36, 0.42)
+      );
+      const decalMesh = new THREE.Mesh(decalGeom, decalMat);
+      decalMesh.name = 'LoveBarkCarving';
+      decalMesh.receiveShadow = true;
+      woodGroup.add(decalMesh);
+    }
+  }
 
   // Cloud-pruned horizontal pink sakura blossom tiers matching reference silhouette
   const canopyPads: CanopyPadSpec[] = [
