@@ -687,13 +687,13 @@ export async function createSakuraBonsaiTree(textureLoader: THREE.TextureLoader)
   group.add(woodGroup);
 
   // Project the rustic hand-carved "I Love You" heart scratch directly onto the BACK (-Z)
-  // of the main bonsai trunk so it wraps naturally around the curved bark and is revealed
-  // when scrolling behind the tree.
+  // of the main bonsai trunk — positioned to the right (rear POV) on the broad unobstructed
+  // S-curve belly, completely clear of all branch forks.
   if (mainTrunkMesh) {
     (mainTrunkMesh as THREE.Mesh).updateMatrixWorld(true);
     const trunkRay = new THREE.Raycaster();
-    // Aim straight into the broad lower-mid rear curve of the main trunk
-    trunkRay.set(new THREE.Vector3(-0.08, 0.96, -2.5), new THREE.Vector3(0, 0, 1));
+    // Aim straight into the wide, branch-free rear curve of the main trunk
+    trunkRay.set(new THREE.Vector3(-0.42, 1.24, -2.5), new THREE.Vector3(0, 0, 1));
     const hits = trunkRay.intersectObject(mainTrunkMesh, false);
     if (hits.length > 0) {
       const hit = hits[0];
@@ -723,7 +723,7 @@ export async function createSakuraBonsaiTree(textureLoader: THREE.TextureLoader)
         mainTrunkMesh,
         hit.point,
         orientHelper.rotation,
-        new THREE.Vector3(0.36, 0.36, 0.42)
+        new THREE.Vector3(0.31, 0.31, 0.36)
       );
       const decalMesh = new THREE.Mesh(decalGeom, decalMat);
       decalMesh.name = 'LoveBarkCarving';
