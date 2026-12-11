@@ -920,17 +920,160 @@ body.theme-night .pf-reset-pos-btn {
   overflow: hidden;
 }
 
-/* About Me 3-line container (large readable type) */
-.pf-about-lines {
-  display: flex;
-  flex-direction: column;
-  gap: 11px;
+/* About Me bio & contact links with icons */
+.pf-about-bio {
+  font-size: 18.5px;
+  line-height: 1.54;
+  opacity: 0.94;
+  margin-bottom: 16px;
 }
 
-.pf-about-lines p {
-  font-size: 20px;
-  line-height: 1.48;
-  opacity: 0.94;
+.pf-contact-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid rgba(28, 52, 64, 0.12);
+}
+
+body.theme-night .pf-contact-list {
+  border-top-color: rgba(180, 210, 255, 0.16);
+}
+
+.pf-contact-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 12px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.5);
+  border: 1px solid rgba(28, 52, 64, 0.12);
+  color: inherit;
+  text-decoration: none;
+  font-size: 15px;
+  font-weight: 600;
+  transition: background 0.18s ease, transform 0.18s ease;
+}
+
+.pf-contact-link:hover {
+  background: rgba(255, 255, 255, 0.9);
+  transform: translateX(3px);
+}
+
+body.theme-night .pf-contact-link {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(180, 210, 255, 0.18);
+}
+
+body.theme-night .pf-contact-link:hover {
+  background: rgba(255, 255, 255, 0.18);
+}
+
+.pf-contact-icon {
+  width: 19px;
+  height: 19px;
+  display: inline-flex;
+  flex-shrink: 0;
+  color: #c9527e;
+}
+
+body.theme-night .pf-contact-icon {
+  color: #8cb7ff;
+}
+
+.pf-contact-icon svg {
+  width: 100%;
+  height: 100%;
+}
+
+.pf-contact-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pf-entry-role {
+  font-size: 17px;
+  font-weight: 600;
+  color: #b5456d;
+  margin-top: -6px;
+  margin-bottom: 12px;
+}
+
+body.theme-night .pf-entry-role {
+  color: #9dc2ff;
+}
+
+.pf-entry-header-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.pf-project-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.pf-project-link {
+  font-size: 12.5px;
+  font-weight: 600;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgba(230, 125, 161, 0.16);
+  color: #a83c63;
+  text-decoration: none;
+  transition: background 0.18s ease, color 0.18s ease;
+}
+
+.pf-project-link:hover {
+  background: #e67da1;
+  color: #ffffff;
+}
+
+body.theme-night .pf-project-link {
+  background: rgba(132, 178, 255, 0.18);
+  color: #b6d3ff;
+}
+
+body.theme-night .pf-project-link:hover {
+  background: #7da7f8;
+  color: #081224;
+}
+
+/* Education Institutional Logo Header */
+.pf-edu-hero {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 14px;
+}
+
+.pf-edu-logo-wrap {
+  width: 72px;
+  height: 72px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.94);
+  border: 1px solid rgba(28, 52, 64, 0.12);
+  padding: 6px;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  box-shadow: 0 6px 18px rgba(24, 54, 70, 0.1);
+}
+
+.pf-edu-logo {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.pf-edu-hero-text .pf-entry-heading {
+  margin-bottom: 0;
 }
 
 /* Switchable item tabs (no internal wheel scroll needed) */
@@ -1033,13 +1176,18 @@ body.theme-night .pf-item-tab.is-active {
   opacity: 0.94;
 }
 
-/* Skills Multi-Select Dropdown & Icon Grid */
+/* Skills Multi-Select Dropdown (portal) & Strictly Cropped Icon Grid */
 .pf-card--skills {
-  overflow: visible;
+  overflow: hidden;
+  width: min(680px, 60vw);
+  height: min(460px, 56vh);
 }
 
 .pf-card--skills .pf-card-body {
-  overflow: visible;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
 }
 
 .pf-skills-toolbar {
@@ -1047,7 +1195,15 @@ body.theme-night .pf-item-tab.is-active {
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  margin-bottom: 14px;
+  margin-bottom: 12px;
+  flex-shrink: 0;
+}
+
+.pf-skills-viewport {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+  border-radius: 12px;
 }
 
 .pf-skills-count {
@@ -1055,11 +1211,6 @@ body.theme-night .pf-item-tab.is-active {
   font-weight: 600;
   opacity: 0.65;
   white-space: nowrap;
-}
-
-.pf-filter-dropdown {
-  position: relative;
-  display: inline-block;
 }
 
 .pf-filter-trigger {
@@ -1086,7 +1237,7 @@ body.theme-night .pf-item-tab.is-active {
   transition: transform 0.2s ease;
 }
 
-.pf-filter-dropdown.is-open .pf-filter-caret {
+.pf-filter-trigger.is-open .pf-filter-caret {
   transform: rotate(180deg);
 }
 
@@ -1100,40 +1251,70 @@ body.theme-night .pf-filter-trigger:hover {
 }
 
 .pf-filter-menu {
-  position: absolute;
-  top: calc(100% + 6px);
-  left: 0;
-  z-index: 35;
-  min-width: 248px;
+  position: fixed;
+  z-index: 45;
+  width: 248px;
   padding: 8px;
   border-radius: 14px;
-  background: rgba(255, 255, 255, 0.94);
+  background: rgba(255, 255, 255, 0.95);
   backdrop-filter: blur(18px);
   -webkit-backdrop-filter: blur(18px);
-  border: 1px solid rgba(28, 52, 64, 0.14);
-  box-shadow: 0 14px 34px rgba(18, 48, 64, 0.18);
+  border: 1px solid rgba(28, 52, 64, 0.16);
+  box-shadow: 0 16px 38px rgba(18, 48, 64, 0.2);
+  color: #1c3440;
   display: none;
   flex-direction: column;
-  gap: 4px;
+  gap: 3px;
 }
 
-.pf-filter-dropdown.is-open .pf-filter-menu {
+.pf-filter-menu.is-open {
   display: flex;
 }
 
 body.theme-night .pf-filter-menu {
-  background: rgba(13, 24, 46, 0.95);
-  border-color: rgba(165, 198, 255, 0.26);
-  box-shadow: 0 16px 38px rgba(0, 0, 0, 0.55);
+  background: rgba(13, 24, 46, 0.96);
+  border-color: rgba(165, 198, 255, 0.28);
+  box-shadow: 0 16px 38px rgba(0, 0, 0, 0.58);
+  color: #e6f0ff;
+}
+
+.pf-filter-actions {
+  display: flex;
+  justify-content: space-between;
+  padding: 2px 6px 6px;
+  margin-bottom: 3px;
+  border-bottom: 1px solid rgba(28, 52, 64, 0.1);
+}
+
+body.theme-night .pf-filter-actions {
+  border-bottom-color: rgba(180, 210, 255, 0.14);
+}
+
+.pf-filter-mini-btn {
+  background: none;
+  border: none;
+  color: #c24b77;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  padding: 2px 4px;
+}
+
+.pf-filter-mini-btn:hover {
+  text-decoration: underline;
+}
+
+body.theme-night .pf-filter-mini-btn {
+  color: #93bcff;
 }
 
 .pf-filter-option {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 8px 10px;
+  padding: 7px 9px;
   border-radius: 9px;
-  font-size: 14px;
+  font-size: 13.5px;
   font-weight: 500;
   cursor: pointer;
   transition: background 0.15s ease;
@@ -1214,28 +1395,29 @@ body.theme-night .pf-filter-check::after {
 
 .pf-skills-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(135px, 1fr));
-  gap: 12px;
+  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+  gap: 10px;
 }
 
 .pf-skill-icon-btn {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 8px;
-  padding: 16px 10px 14px;
-  border-radius: 16px;
+  gap: 6px;
+  padding: 11px 6px 9px;
+  border-radius: 13px;
   border: 1px solid rgba(28, 52, 64, 0.14);
   background: rgba(255, 255, 255, 0.58);
   color: inherit;
   cursor: pointer;
+  overflow: hidden;
   transition: transform 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
 }
 
 .pf-skill-icon-btn:hover {
   transform: translateY(-2px) scale(1.03);
   background: rgba(255, 255, 255, 0.92);
-  box-shadow: 0 8px 20px rgba(25, 68, 86, 0.14);
+  box-shadow: 0 8px 18px rgba(25, 68, 86, 0.14);
 }
 
 body.theme-night .pf-skill-icon-btn {
@@ -1248,9 +1430,10 @@ body.theme-night .pf-skill-icon-btn:hover {
 }
 
 .pf-skill-svg {
-  width: 48px;
-  height: 48px;
+  width: 36px;
+  height: 36px;
   display: inline-flex;
+  flex-shrink: 0;
 }
 
 .pf-skill-svg svg {
@@ -1259,10 +1442,14 @@ body.theme-night .pf-skill-icon-btn:hover {
 }
 
 .pf-skill-short {
-  font-size: 15px;
+  font-size: 12.5px;
   font-weight: 600;
   text-align: center;
-  line-height: 1.25;
+  line-height: 1.2;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* PC-Browser-style 8-direction resize handles */

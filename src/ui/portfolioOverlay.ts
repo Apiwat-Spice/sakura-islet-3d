@@ -325,36 +325,54 @@ export function createPortfolioOverlay(
     return card;
   };
 
-  // --- Stage 2: About Me (compact 3-line container on RIGHT of the lantern) ---
+  // --- Stage 2: About Me (real bio + clickable Contact icons on RIGHT of the lantern) ---
   registerDraggableCard(
     'about',
     0.2,
     'pf-card--about',
     data.about.heading,
     '02',
-    `<div class="pf-about-lines">
-      ${data.about.lines.map((line) => `<p>${line}</p>`).join('')}
-    </div>`
+    `<p class="pf-about-bio">${data.about.bio}</p>
+     <div class="pf-contact-list" aria-label="Contact links">
+       ${data.about.contacts
+         .map(
+           (c) => `
+         <a
+           class="pf-contact-link"
+           href="${c.href}"
+           ${c.id === 'email' ? '' : 'target="_blank" rel="noopener noreferrer"'}
+         >
+           <span class="pf-contact-icon">${c.iconSvg}</span>
+           <span class="pf-contact-text">${c.label}</span>
+         </a>`
+         )
+         .join('')}
+     </div>`
   );
 
   // --- Stage 3: Experience (on LEFT while yellow bird is on RIGHT) ---
   let expIndex = 0;
   const renderExperienceBody = () => {
     const item = data.experiences[expIndex];
+    const tabsHtml =
+      data.experiences.length > 1
+        ? `<div class="pf-item-tabs" role="tablist" aria-label="Experience items">
+            ${data.experiences
+              .map(
+                (ex, idx) => `
+              <button type="button" class="pf-item-tab${idx === expIndex ? ' is-active' : ''}" data-exp-idx="${idx}">
+                ${ex.year}
+              </button>`
+              )
+              .join('')}
+          </div>`
+        : '';
     return `
-      <div class="pf-item-tabs" role="tablist" aria-label="Experience items">
-        ${data.experiences
-          .map(
-            (ex, idx) => `
-          <button type="button" class="pf-item-tab${idx === expIndex ? ' is-active' : ''}" data-exp-idx="${idx}">
-            ${ex.year}
-          </button>`
-          )
-          .join('')}
-      </div>
+      ${tabsHtml}
       <div class="pf-entry">
-        <div class="pf-entry-meta">${item.year} · ${item.role}</div>
+        <div class="pf-entry-meta">${item.year} · ${item.location}</div>
         <h3 class="pf-entry-heading">${item.company}</h3>
+        <div class="pf-entry-role">${item.role}</div>
         <div class="pf-field">
           <span class="pf-field-label">Responsibilities</span>
           <p>${item.responsibilities}</p>
@@ -383,7 +401,7 @@ export function createPortfolioOverlay(
     expBody.innerHTML = renderExperienceBody();
   });
 
-  // --- Stage 4: Projects (behind the tree, revealing carving + project card) ---
+  // --- Stage 4: Projects (behind the tree, summary first without label + bulleted Problem/Solution + repo links) ---
   let projIndex = 0;
   const renderProjectsBody = () => {
     const item = data.projects[projIndex];
@@ -392,14 +410,24 @@ export function createPortfolioOverlay(
         ${data.projects
           .map(
             (pr, idx) => `
-          <button type="button" class="pf-item-tab${idx === projIndex ? ' is-active' : ''}" data-proj-idx="${idx}">
+          <button type="button" class="pf-item-tab${idx === projIndex ? ' is-active' : ''}" data-proj-idx="${idx}" title="${pr.title}">
             ${pr.year} · #${idx + 1}
           </button>`
           )
           .join('')}
       </div>
       <div class="pf-entry">
-        <div class="pf-entry-meta">${item.year}</div>
+        <div class="pf-entry-header-row">
+          <span class="pf-entry-meta">${item.year}</span>
+          <div class="pf-project-links">
+            ${item.links
+              .map(
+                (lk) =>
+                  `<a class="pf-project-link" href="${lk.url}" target="_blank" rel="noopener noreferrer">${lk.label} ↗</a>`
+              )
+              .join('')}
+          </div>
+        </div>
         <h3 class="pf-entry-heading">${item.title}</h3>
         <p class="pf-project-summary">${item.summary}</p>
         <div class="pf-field">
@@ -434,7 +462,7 @@ export function createPortfolioOverlay(
     projBody.innerHTML = renderProjectsBody();
   });
 
-  // --- Stage 5: Education (climbing the trunk, near the upper branches) ---
+  // --- Stage 5: Education (climbing the trunk, with institutional logos) ---
   let eduIndex = 0;
   const renderEducationBody = () => {
     const item = data.education[eduIndex];
@@ -450,20 +478,31 @@ export function createPortfolioOverlay(
           .join('')}
       </div>
       <div class="pf-entry">
-        <div class="pf-entry-meta">${item.startYear} – ${item.endYear}</div>
-        <h3 class="pf-entry-heading">${item.institution}</h3>
+        <div class="pf-edu-hero">
+          <div class="pf-edu-logo-wrap">
+            <img class="pf-edu-logo" src="${item.logo}" alt="${item.logoAlt}" />
+          </div>
+          <div class="pf-edu-hero-text">
+            <div class="pf-entry-meta">${item.startYear} – ${item.endYear}</div>
+            <h3 class="pf-entry-heading">${item.institution}</h3>
+          </div>
+        </div>
         <div class="pf-edu-grid">
+          ${
+            item.faculty
+              ? `<div class="pf-field">
+                  <span class="pf-field-label">Faculty</span>
+                  <p>${item.faculty}</p>
+                </div>`
+              : ''
+          }
           <div class="pf-field">
-            <span class="pf-field-label">Faculty</span>
-            <p>${item.faculty}</p>
-          </div>
-          <div class="pf-field">
-            <span class="pf-field-label">Field of Study</span>
-            <p>${item.fieldOfStudy}</p>
-          </div>
-          <div class="pf-field">
-            <span class="pf-field-label">Degree / Qualification</span>
+            <span class="pf-field-label">Degree / Program</span>
             <p>${item.degree}</p>
+          </div>
+          <div class="pf-field">
+            <span class="pf-field-label">Academic Standing</span>
+            <p>${item.expectedGraduation ? `Expected Graduation: ${item.expectedGraduation} · ` : ''}GPAX: ${item.gpax}</p>
           </div>
         </div>
       </div>
@@ -486,7 +525,7 @@ export function createPortfolioOverlay(
     eduBody.innerHTML = renderEducationBody();
   });
 
-  // --- Stage 6: Skills (bird's-eye view, multi-select category dropdown defaulting to Programming Languages) ---
+  // --- Stage 6: Skills (bird's-eye view, default All Categories, strictly cropped inside card + portal filter menu) ---
   const selectedSkillCategories = new Set<SkillCategoryId>(data.defaultSkillCategories);
   let filterDropdownOpen = false;
 
@@ -500,64 +539,98 @@ export function createPortfolioOverlay(
     return `${selectedSkillCategories.size} Categories`;
   };
 
+  // Mount filter dropdown menu on #app (portal) so .pf-card--skills can strictly crop overflowing logos with overflow:hidden
+  const filterMenuPortal = document.createElement('div');
+  filterMenuPortal.className = 'pf-filter-menu';
+  filterMenuPortal.id = 'pf-skill-filter-menu';
+  filterMenuPortal.setAttribute('role', 'menu');
+  filterMenuPortal.setAttribute('aria-label', 'Filter skills by category');
+  app.appendChild(filterMenuPortal);
+
+  filterMenuPortal.addEventListener('pointerdown', (e) => e.stopPropagation());
+  filterMenuPortal.addEventListener('wheel', (e) => e.stopPropagation(), { passive: true });
+
+  const renderFilterPortal = () => {
+    filterMenuPortal.classList.toggle('is-open', filterDropdownOpen);
+    filterMenuPortal.innerHTML = `
+      <div class="pf-filter-actions">
+        <button type="button" class="pf-filter-mini-btn" data-filter-action="all">Select All</button>
+        <button type="button" class="pf-filter-mini-btn" data-filter-action="none">Clear</button>
+      </div>
+      ${data.skillCategories
+        .map((cat) => {
+          const checked = selectedSkillCategories.has(cat.id);
+          const count = data.skills.filter((s) => s.category === cat.id).length;
+          return `
+            <label class="pf-filter-option">
+              <input
+                type="checkbox"
+                class="pf-filter-check"
+                data-cat-id="${cat.id}"
+                ${checked ? 'checked' : ''}
+              />
+              <span class="pf-filter-opt-text">${cat.label}</span>
+              <span class="pf-filter-opt-count">${count}</span>
+            </label>`;
+        })
+        .join('')}
+    `;
+  };
+
+  const positionFilterPortal = () => {
+    if (!filterDropdownOpen) return;
+    const trigger = skillsBody.querySelector<HTMLButtonElement>('#pf-skill-filter-btn');
+    if (!trigger) return;
+    const rect = trigger.getBoundingClientRect();
+    const menuW = 248;
+    const menuH = Math.min(340, filterMenuPortal.offsetHeight || 290);
+    const left = Math.max(12, Math.min(window.innerWidth - menuW - 12, rect.left));
+    // Open upward if near bottom edge, otherwise directly below button
+    const spaceBelow = window.innerHeight - rect.bottom - 12;
+    const top = spaceBelow >= menuH ? rect.bottom + 6 : Math.max(72, rect.top - menuH - 6);
+    filterMenuPortal.style.left = `${Math.round(left)}px`;
+    filterMenuPortal.style.top = `${Math.round(top)}px`;
+  };
+
   const renderSkillsBody = () => {
     const filteredSkills = data.skills.filter((sk) => selectedSkillCategories.has(sk.category));
     return `
       <div class="pf-skills-toolbar">
-        <div class="pf-filter-dropdown${filterDropdownOpen ? ' is-open' : ''}">
-          <button
-            type="button"
-            class="pf-filter-trigger"
-            id="pf-skill-filter-btn"
-            aria-haspopup="true"
-            aria-expanded="${filterDropdownOpen}"
-          >
-            <span class="pf-filter-trigger-label">Filter: <strong>${getFilterSummaryText()}</strong></span>
-            <span class="pf-filter-caret" aria-hidden="true">▾</span>
-          </button>
-          <div class="pf-filter-menu" role="menu" aria-label="Filter skills by category">
-            ${data.skillCategories
-              .map((cat) => {
-                const checked = selectedSkillCategories.has(cat.id);
-                const count = data.skills.filter((s) => s.category === cat.id).length;
-                return `
-                  <label class="pf-filter-option">
-                    <input
-                      type="checkbox"
-                      class="pf-filter-check"
-                      data-cat-id="${cat.id}"
-                      ${checked ? 'checked' : ''}
-                    />
-                    <span class="pf-filter-opt-text">${cat.label}</span>
-                    <span class="pf-filter-opt-count">${count}</span>
-                  </label>`;
-              })
-              .join('')}
-          </div>
-        </div>
+        <button
+          type="button"
+          class="pf-filter-trigger${filterDropdownOpen ? ' is-open' : ''}"
+          id="pf-skill-filter-btn"
+          aria-haspopup="true"
+          aria-expanded="${filterDropdownOpen}"
+        >
+          <span class="pf-filter-trigger-label">Filter: <strong>${getFilterSummaryText()}</strong></span>
+          <span class="pf-filter-caret" aria-hidden="true">▾</span>
+        </button>
         <span class="pf-skills-count">${filteredSkills.length} shown</span>
       </div>
-      ${
-        filteredSkills.length === 0
-          ? `<p class="pf-skills-empty">Select at least one category in Filter to view skills.</p>`
-          : `<div class="pf-skills-grid">
-              ${filteredSkills
-                .map(
-                  (sk) => `
-                <button
-                  type="button"
-                  class="pf-skill-icon-btn"
-                  data-skill-id="${sk.id}"
-                  title="${sk.name}"
-                  aria-label="Inspect ${sk.name} skill"
-                >
-                  <span class="pf-skill-svg">${sk.iconSvg}</span>
-                  <span class="pf-skill-short">${sk.name}</span>
-                </button>`
-                )
-                .join('')}
-            </div>`
-      }
+      <div class="pf-skills-viewport">
+        ${
+          filteredSkills.length === 0
+            ? `<p class="pf-skills-empty">Select at least one category in Filter to view skills.</p>`
+            : `<div class="pf-skills-grid">
+                ${filteredSkills
+                  .map(
+                    (sk) => `
+                  <button
+                    type="button"
+                    class="pf-skill-icon-btn"
+                    data-skill-id="${sk.id}"
+                    title="${sk.name}"
+                    aria-label="Inspect ${sk.name} skill"
+                  >
+                    <span class="pf-skill-svg">${sk.iconSvg}</span>
+                    <span class="pf-skill-short">${sk.name}</span>
+                  </button>`
+                  )
+                  .join('')}
+              </div>`
+        }
+      </div>
     `;
   };
 
@@ -573,7 +646,11 @@ export function createPortfolioOverlay(
 
   const rerenderSkills = () => {
     skillsBody.innerHTML = renderSkillsBody();
+    renderFilterPortal();
+    positionFilterPortal();
   };
+
+  renderFilterPortal();
 
   skillsBody.addEventListener('click', (e) => {
     const trigger = (e.target as HTMLElement | null)?.closest<HTMLButtonElement>('#pf-skill-filter-btn');
@@ -585,7 +662,18 @@ export function createPortfolioOverlay(
     }
   });
 
-  skillsBody.addEventListener('change', (e) => {
+  filterMenuPortal.addEventListener('click', (e) => {
+    const actionBtn = (e.target as HTMLElement | null)?.closest<HTMLButtonElement>('[data-filter-action]');
+    if (!actionBtn) return;
+    if (actionBtn.dataset.filterAction === 'all') {
+      data.skillCategories.forEach((c) => selectedSkillCategories.add(c.id));
+    } else {
+      selectedSkillCategories.clear();
+    }
+    rerenderSkills();
+  });
+
+  filterMenuPortal.addEventListener('change', (e) => {
     const input = (e.target as HTMLElement | null)?.closest<HTMLInputElement>('.pf-filter-check');
     if (!input) return;
     const catId = input.dataset.catId as SkillCategoryId | undefined;
@@ -601,7 +689,8 @@ export function createPortfolioOverlay(
   // Close the skills dropdown when clicking outside of it
   window.addEventListener('pointerdown', (e) => {
     if (!filterDropdownOpen) return;
-    if (!(e.target as HTMLElement | null)?.closest('.pf-filter-dropdown')) {
+    const target = e.target as HTMLElement | null;
+    if (!target?.closest('#pf-skill-filter-btn') && !target?.closest('#pf-skill-filter-menu')) {
       filterDropdownOpen = false;
       rerenderSkills();
     }
@@ -766,6 +855,14 @@ export function createPortfolioOverlay(
         card.el.style.setProperty('--reveal-y', `${((1 - vis) * 18).toFixed(1)}px`);
         card.el.style.setProperty('--reveal-scale', (0.96 + vis * 0.04).toFixed(4));
         card.el.classList.toggle('is-interactive', isInteractive);
+        if (card.stageId === 'skills' && filterDropdownOpen) {
+          if (!isInteractive) {
+            filterDropdownOpen = false;
+            renderFilterPortal();
+          } else {
+            positionFilterPortal();
+          }
+        }
       }
     },
   };
