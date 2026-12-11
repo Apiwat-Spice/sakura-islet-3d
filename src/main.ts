@@ -138,17 +138,72 @@ async function bootstrap(): Promise<void> {
 
   let targetScrollProgress = 0;
   let currentScrollProgress = 0;
+  // First visit: Overview (0.0) cannot scroll backwards until user has completed at least one full loop past Skills (1.0).
+  let hasCompletedCycle = false;
+  let lastWrapTime = 0;
+  let endEdgeAccum = 0;
+  let startEdgeAccum = 0;
+  const WRAP_COOLDOWN_MS = 650;
+  const WRAP_THRESHOLD = 0.035;
+
   const desiredCamPos = new THREE.Vector3();
   const desiredLookAt = new THREE.Vector3();
 
-  const portfolioOverlay = createPortfolioOverlay({
-    onSelectStage(stageId, progress) {
-      if (freeCamera) {
-        // In Free Cam, allow users to view any section card freely while orbiting
-        portfolioOverlay.setActiveStageForFreeCam(stageId);
-      } else {
-        targetScrollProgress = progress;
+  const applyScrollDelta = (step: number) => {
+    const now = performance.now();
+    if (now - lastWrapTime < WRAP_COOLDOWN_MS) return;
+
+    const next = targetScrollProgress + step;
+
+    // Scrolling forward past Skills (1.0) loops back to Overview (0.0) and unlocks backward looping from Overview
+    if (step > 0 && targetScrollProgress >= 0.995) {
+      endEdgeAccum += step;
+      startEdgeAccum = 0;
+      if (endEdgeAccum >= WRAP_THRESHOLD) {
+        hasCompletedCycle = true;
+        targetScrollProgress = 0;
+        currentScrollProgress = 0;
+        endEdgeAccum = 0;
+        lastWrapTime = now;
       }
+      return;
+    }
+
+    // Scrolling backward at Overview (0.0): blocked on initial visit; allowed to wrap to Skills (1.0) only after completing a cycle
+    if (step < 0 && targetScrollProgress <= 0.005) {
+      endEdgeAccum = 0;
+      if (!hasCompletedCycle) {
+        targetScrollProgress = 0;
+        startEdgeAccum = 0;
+        return;
+      }
+      startEdgeAccum += -step;
+      if (startEdgeAccum >= WRAP_THRESHOLD) {
+        targetScrollProgress = 1;
+        currentScrollProgress = 1;
+        startEdgeAccum = 0;
+        lastWrapTime = now;
+      }
+      return;
+    }
+
+    endEdgeAccum = 0;
+    startEdgeAccum = 0;
+    targetScrollProgress = THREE.MathUtils.clamp(next, 0, 1);
+  };
+
+  const portfolioOverlay = createPortfolioOverlay({
+    onSelectStage(_stageId, progress) {
+      // Clicking any station on the top navigation map exits Free Camera mode (if active)
+      // and smoothly zooms/flies the camera to the selected section normally.
+      if (freeCamera) {
+        freeCamera = false;
+        controls.enabled = false;
+        document.body.classList.add('mode-scroll');
+      }
+      targetScrollProgress = progress;
+      endEdgeAccum = 0;
+      startEdgeAccum = 0;
     },
   });
 
@@ -160,11 +215,7 @@ async function bootstrap(): Promise<void> {
       if (freeCamera || portfolioOverlay.isModalOpen()) return;
       if ((e.target as HTMLElement | null)?.closest('.dn-panel')) return;
       e.preventDefault();
-      targetScrollProgress = THREE.MathUtils.clamp(
-        targetScrollProgress + e.deltaY * 0.00024,
-        0,
-        1
-      );
+      applyScrollDelta(e.deltaY * 0.00024);
     },
     { passive: false }
   );
@@ -186,11 +237,7 @@ async function bootstrap(): Promise<void> {
       e.preventDefault();
       const dy = lastTouchY - e.touches[0].clientY;
       lastTouchY = e.touches[0].clientY;
-      targetScrollProgress = THREE.MathUtils.clamp(
-        targetScrollProgress + dy * 0.00095,
-        0,
-        1
-      );
+      applyScrollDelta(dy * 0.00095);
     },
     { passive: false }
   );

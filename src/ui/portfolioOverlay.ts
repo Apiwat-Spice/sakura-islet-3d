@@ -25,6 +25,8 @@ interface CardState {
   resetBtn: HTMLButtonElement | null;
   offsetX: number;
   offsetY: number;
+  customWidth: number | null;
+  customHeight: number | null;
 }
 
 export function createPortfolioOverlay(
@@ -114,11 +116,20 @@ export function createPortfolioOverlay(
       <div class="pf-card-body">
         ${bodyHtml}
       </div>
+      <div class="pf-resize-handle pf-resize-n" data-resize="n" aria-hidden="true"></div>
+      <div class="pf-resize-handle pf-resize-s" data-resize="s" aria-hidden="true"></div>
+      <div class="pf-resize-handle pf-resize-e" data-resize="e" aria-hidden="true"></div>
+      <div class="pf-resize-handle pf-resize-w" data-resize="w" aria-hidden="true"></div>
+      <div class="pf-resize-handle pf-resize-ne" data-resize="ne" aria-hidden="true"></div>
+      <div class="pf-resize-handle pf-resize-nw" data-resize="nw" aria-hidden="true"></div>
+      <div class="pf-resize-handle pf-resize-se" data-resize="se" aria-hidden="true"></div>
+      <div class="pf-resize-handle pf-resize-sw" data-resize="sw" aria-hidden="true"></div>
     `;
     layer.appendChild(card);
 
     const header = card.querySelector<HTMLElement>('.pf-card-header')!;
     const resetBtn = card.querySelector<HTMLButtonElement>('.pf-reset-pos-btn')!;
+    const resizeHandles = Array.from(card.querySelectorAll<HTMLElement>('.pf-resize-handle'));
 
     const state: CardState = {
       stageId,
@@ -127,8 +138,18 @@ export function createPortfolioOverlay(
       resetBtn,
       offsetX: 0,
       offsetY: 0,
+      customWidth: null,
+      customHeight: null,
     };
     cards.push(state);
+
+    const updateResetVisibility = () => {
+      const modified =
+        Math.hypot(state.offsetX, state.offsetY) > 6 ||
+        state.customWidth !== null ||
+        state.customHeight !== null;
+      resetBtn.classList.toggle('is-visible', modified);
+    };
 
     // Stop pointerdown from orbiting the 3D canvas; NEVER stop wheel so scrolling always drives camera!
     card.addEventListener('pointerdown', (e) => {
@@ -142,9 +163,20 @@ export function createPortfolioOverlay(
     let originX = 0;
     let originY = 0;
 
+    // Enable PC-browser-style 8-direction window resizing (width & height)
+    let resizingDir: string | null = null;
+    let resizeStartX = 0;
+    let resizeStartY = 0;
+    let resizeStartW = 0;
+    let resizeStartH = 0;
+    let resizeStartOffsetX = 0;
+    let resizeStartOffsetY = 0;
+    let isRightAnchored = false;
+    let isBottomAnchored = false;
+
     const beginDrag = (e: PointerEvent) => {
       const target = e.target as HTMLElement | null;
-      if (target?.closest('button, a, input')) return;
+      if (target?.closest('button, a, input, .pf-resize-handle')) return;
       dragging = true;
       startX = e.clientX;
       startY = e.clientY;
@@ -157,13 +189,83 @@ export function createPortfolioOverlay(
 
     header.addEventListener('pointerdown', beginDrag);
     card.addEventListener('pointerdown', (e) => {
-      // Allow dragging anywhere on the card surface that isn't a button/interactive control
-      if (!(e.target as HTMLElement | null)?.closest('button, a, input')) {
+      if (!(e.target as HTMLElement | null)?.closest('button, a, input, .pf-resize-handle')) {
         beginDrag(e);
       }
     });
 
+    resizeHandles.forEach((handle) => {
+      handle.addEventListener('pointerdown', (e) => {
+        e.stopPropagation();
+        e.preventDefault();
+        resizingDir = handle.dataset.resize ?? 'se';
+        const rect = card.getBoundingClientRect();
+        const cs = window.getComputedStyle(card);
+        isRightAnchored = cs.right !== 'auto' && cs.left === 'auto';
+        isBottomAnchored = cs.bottom !== 'auto' && cs.top === 'auto';
+        resizeStartX = e.clientX;
+        resizeStartY = e.clientY;
+        resizeStartW = rect.width;
+        resizeStartH = rect.height;
+        resizeStartOffsetX = state.offsetX;
+        resizeStartOffsetY = state.offsetY;
+        card.classList.add('is-resizing');
+        handle.setPointerCapture?.(e.pointerId);
+      });
+    });
+
     window.addEventListener('pointermove', (e) => {
+      if (resizingDir) {
+        const dx = e.clientX - resizeStartX;
+        const dy = e.clientY - resizeStartY;
+        const minW = 280;
+        const maxW = Math.max(360, window.innerWidth - 28);
+        const minH = 170;
+        const maxH = Math.max(240, window.innerHeight - 96);
+
+        let nextW = resizeStartW;
+        let nextH = resizeStartH;
+        let nextOffX = resizeStartOffsetX;
+        let nextOffY = resizeStartOffsetY;
+
+        if (resizingDir.includes('e')) {
+          nextW = Math.max(minW, Math.min(maxW, resizeStartW + dx));
+          if (isRightAnchored) {
+            nextOffX = resizeStartOffsetX + (nextW - resizeStartW);
+          }
+        }
+        if (resizingDir.includes('w')) {
+          nextW = Math.max(minW, Math.min(maxW, resizeStartW - dx));
+          if (!isRightAnchored) {
+            nextOffX = resizeStartOffsetX - (nextW - resizeStartW);
+          }
+        }
+        if (resizingDir.includes('s')) {
+          nextH = Math.max(minH, Math.min(maxH, resizeStartH + dy));
+          if (isBottomAnchored) {
+            nextOffY = resizeStartOffsetY + (nextH - resizeStartH);
+          }
+        }
+        if (resizingDir.includes('n')) {
+          nextH = Math.max(minH, Math.min(maxH, resizeStartH - dy));
+          if (!isBottomAnchored) {
+            nextOffY = resizeStartOffsetY - (nextH - resizeStartH);
+          }
+        }
+
+        state.customWidth = nextW;
+        state.customHeight = nextH;
+        state.offsetX = nextOffX;
+        state.offsetY = nextOffY;
+
+        card.style.width = `${Math.round(nextW)}px`;
+        card.style.height = `${Math.round(nextH)}px`;
+        card.style.setProperty('--drag-x', `${Math.round(nextOffX)}px`);
+        card.style.setProperty('--drag-y', `${Math.round(nextOffY)}px`);
+        updateResetVisibility();
+        return;
+      }
+
       if (!dragging) return;
       const dx = e.clientX - startX;
       const dy = e.clientY - startY;
@@ -173,7 +275,7 @@ export function createPortfolioOverlay(
       state.offsetY = Math.max(-maxY, Math.min(maxY, originY + dy));
       card.style.setProperty('--drag-x', `${state.offsetX}px`);
       card.style.setProperty('--drag-y', `${state.offsetY}px`);
-      resetBtn.classList.toggle('is-visible', Math.hypot(state.offsetX, state.offsetY) > 6);
+      updateResetVisibility();
     });
 
     window.addEventListener('pointerup', () => {
@@ -181,15 +283,23 @@ export function createPortfolioOverlay(
         dragging = false;
         card.classList.remove('is-dragging');
       }
+      if (resizingDir) {
+        resizingDir = null;
+        card.classList.remove('is-resizing');
+      }
     });
 
     resetBtn.addEventListener('click', (e) => {
       e.stopPropagation();
       state.offsetX = 0;
       state.offsetY = 0;
+      state.customWidth = null;
+      state.customHeight = null;
+      card.style.width = '';
+      card.style.height = '';
       card.style.setProperty('--drag-x', '0px');
       card.style.setProperty('--drag-y', '0px');
-      resetBtn.classList.remove('is-visible');
+      updateResetVisibility();
     });
 
     return card;
@@ -271,17 +381,18 @@ export function createPortfolioOverlay(
       <div class="pf-entry">
         <div class="pf-entry-meta">${item.year}</div>
         <h3 class="pf-entry-heading">${item.title}</h3>
+        <p class="pf-project-summary">${item.summary}</p>
         <div class="pf-field">
           <span class="pf-field-label">Problem</span>
-          <p>${item.problem}</p>
+          <ul class="pf-bullet-list">
+            ${item.problem.map((pt) => `<li>${pt}</li>`).join('')}
+          </ul>
         </div>
         <div class="pf-field">
           <span class="pf-field-label">Solution</span>
-          <p>${item.solution}</p>
-        </div>
-        <div class="pf-field">
-          <span class="pf-field-label">Summary</span>
-          <p>${item.summary}</p>
+          <ul class="pf-bullet-list">
+            ${item.solution.map((pt) => `<li>${pt}</li>`).join('')}
+          </ul>
         </div>
       </div>
     `;

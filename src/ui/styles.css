@@ -683,48 +683,48 @@ body.theme-night .pf-nav-node.is-active .pf-nav-dot {
 .pf-intro-hero {
   position: fixed;
   left: 50%;
-  bottom: 28px;
+  bottom: 24px;
   transform: translate(-50%, 0);
   text-align: center;
-  padding: 12px 24px;
-  border-radius: 18px;
-  background: rgba(255, 255, 255, 0.44);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border: 1px solid rgba(255, 255, 255, 0.7);
+  padding: 18px 36px;
+  border-radius: 22px;
+  background: rgba(255, 255, 255, 0.48);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgba(255, 255, 255, 0.74);
   color: #18313c;
-  box-shadow: 0 10px 28px rgba(25, 68, 86, 0.1);
+  box-shadow: 0 12px 34px rgba(25, 68, 86, 0.12);
   transition: background 0.45s ease, border-color 0.45s ease, color 0.45s ease;
 }
 
 body.theme-night .pf-intro-hero {
-  background: rgba(12, 22, 42, 0.58);
+  background: rgba(12, 22, 42, 0.62);
   border-color: rgba(165, 198, 255, 0.24);
   color: #e6f0ff;
 }
 
 .pf-intro-name {
-  font-size: 18px;
+  font-size: 32px;
   font-weight: 700;
   letter-spacing: 0.02em;
 }
 
 .pf-intro-sub {
-  font-size: 12px;
-  opacity: 0.78;
-  margin-top: 2px;
+  font-size: 16px;
+  opacity: 0.82;
+  margin-top: 4px;
 }
 
 .pf-scroll-cue {
-  margin-top: 8px;
+  margin-top: 10px;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  font-size: 11px;
+  gap: 8px;
+  font-size: 13px;
   font-weight: 600;
   letter-spacing: 0.06em;
   text-transform: uppercase;
-  opacity: 0.78;
+  opacity: 0.8;
 }
 
 .pf-scroll-arrow {
@@ -743,7 +743,7 @@ body.theme-night .pf-intro-hero {
 }
 
 /* =========================================================
-   Clip-Revealed, Draggable Portfolio Section Cards
+   Clip-Revealed, Draggable & PC-Resizable Portfolio Cards
    ========================================================= */
 .pf-card {
   --drag-x: 0px;
@@ -752,15 +752,18 @@ body.theme-night .pf-intro-hero {
   --reveal-scale: 0.96;
 
   position: fixed;
-  width: min(360px, calc(100vw - 32px));
-  max-height: calc(100vh - 150px);
+  display: flex;
+  flex-direction: column;
+  width: min(620px, 52vw);
+  max-width: calc(100vw - 28px);
+  max-height: calc(100vh - 104px);
   overflow: hidden;
-  border-radius: 16px;
-  background: rgba(255, 255, 255, 0.66);
+  border-radius: 20px;
+  background: rgba(255, 255, 255, 0.7);
   backdrop-filter: blur(18px) saturate(1.25);
   -webkit-backdrop-filter: blur(18px) saturate(1.25);
-  border: 1px solid rgba(255, 255, 255, 0.82);
-  box-shadow: 0 14px 38px rgba(24, 62, 78, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.84);
+  box-shadow: 0 18px 46px rgba(24, 62, 78, 0.16);
   color: #1c3440;
   opacity: 0;
   pointer-events: none;
@@ -774,60 +777,66 @@ body.theme-night .pf-intro-hero {
 }
 
 .pf-card.is-dragging {
-  box-shadow: 0 22px 48px rgba(24, 62, 78, 0.24);
+  box-shadow: 0 24px 54px rgba(24, 62, 78, 0.26);
   cursor: grabbing;
 }
 
+.pf-card.is-resizing {
+  box-shadow: 0 24px 54px rgba(24, 62, 78, 0.26);
+  user-select: none;
+}
+
 body.theme-night .pf-card {
-  background: rgba(11, 21, 40, 0.72);
-  border-color: rgba(162, 198, 255, 0.25);
-  box-shadow: 0 16px 42px rgba(0, 0, 0, 0.48);
+  background: rgba(11, 21, 40, 0.76);
+  border-color: rgba(162, 198, 255, 0.28);
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.52);
   color: #e6f0ff;
 }
 
-/* Stage-tailored screen anchoring matching 3D framing */
-/* Stage 2 (About Me): Compact box to the RIGHT of the lantern */
+/* Stage-tailored screen anchoring (same positions, larger footprint) */
+/* Stage 2 (About Me): Compact larger container to the RIGHT of the lantern */
 .pf-card--about {
-  width: min(320px, calc(100vw - 32px));
-  right: clamp(22px, 8vw, 110px);
-  top: 50%;
-  margin-top: -92px;
+  width: min(560px, 48vw);
+  right: clamp(20px, 5vw, 84px);
+  top: clamp(92px, 24vh, 220px);
 }
 
 /* Stage 3 (Experience): Placed on the LEFT while the yellow bird sits on the RIGHT */
 .pf-card--experience {
-  left: clamp(22px, 6vw, 88px);
-  top: 50%;
-  margin-top: -155px;
+  width: min(620px, 52vw);
+  left: clamp(20px, 4vw, 68px);
+  top: clamp(88px, 16vh, 150px);
 }
 
 /* Stage 4 (Projects): Right flank behind the tree, keeping the heart trunk carving clear */
 .pf-card--projects {
-  right: clamp(22px, 5vw, 76px);
-  top: 50%;
-  margin-top: -165px;
+  width: min(620px, 52vw);
+  right: clamp(20px, 4vw, 68px);
+  top: clamp(88px, 14vh, 130px);
 }
 
 /* Stage 5 (Education): Upper-right near the elevated sakura branches */
 .pf-card--education {
-  right: clamp(22px, 6vw, 88px);
-  top: clamp(92px, 16vh, 140px);
+  width: min(600px, 50vw);
+  right: clamp(20px, 4vw, 68px);
+  top: clamp(88px, 14vh, 130px);
 }
 
-/* Stage 6 (Skills): Compact icon dock during the bird's-eye overview */
+/* Stage 6 (Skills): Large icon dock during the bird's-eye overview */
 .pf-card--skills {
-  width: min(410px, calc(100vw - 32px));
-  left: clamp(22px, 6vw, 84px);
-  bottom: clamp(26px, 8vh, 72px);
+  width: min(660px, 58vw);
+  left: clamp(20px, 4vw, 68px);
+  bottom: clamp(22px, 5vh, 52px);
 }
 
 .pf-card-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 11px 14px 9px;
-  border-bottom: 1px solid rgba(28, 52, 64, 0.1);
+  padding: 15px 18px 13px;
+  border-bottom: 1px solid rgba(28, 52, 64, 0.12);
   cursor: grab;
+  flex-shrink: 0;
 }
 
 .pf-card.is-dragging .pf-card-header {
@@ -835,47 +844,48 @@ body.theme-night .pf-card {
 }
 
 body.theme-night .pf-card-header {
-  border-bottom-color: rgba(180, 210, 255, 0.14);
+  border-bottom-color: rgba(180, 210, 255, 0.16);
 }
 
 .pf-card-title-group {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
 }
 
 .pf-drag-grip {
   display: inline-flex;
-  opacity: 0.45;
+  opacity: 0.48;
+  transform: scale(1.25);
 }
 
 .pf-card-badge {
-  font-size: 10px;
+  font-size: 13px;
   font-weight: 700;
-  padding: 2px 6px;
+  padding: 3px 9px;
   border-radius: 999px;
-  background: rgba(230, 125, 161, 0.2);
+  background: rgba(230, 125, 161, 0.22);
   color: #b5456d;
   letter-spacing: 0.05em;
 }
 
 body.theme-night .pf-card-badge {
-  background: rgba(132, 178, 255, 0.2);
+  background: rgba(132, 178, 255, 0.22);
   color: #a9cbff;
 }
 
 .pf-card-title {
-  font-size: 14px;
+  font-size: 24px;
   font-weight: 700;
   letter-spacing: 0.01em;
 }
 
 .pf-reset-pos-btn {
-  width: 24px;
-  height: 24px;
+  width: 32px;
+  height: 32px;
   border-radius: 999px;
-  border: 1px solid rgba(28, 52, 64, 0.16);
-  background: rgba(255, 255, 255, 0.55);
+  border: 1px solid rgba(28, 52, 64, 0.18);
+  background: rgba(255, 255, 255, 0.6);
   color: inherit;
   display: grid;
   place-items: center;
@@ -886,7 +896,7 @@ body.theme-night .pf-card-badge {
 }
 
 .pf-reset-pos-btn.is-visible {
-  opacity: 0.85;
+  opacity: 0.88;
   pointer-events: auto;
 }
 
@@ -896,51 +906,53 @@ body.theme-night .pf-card-badge {
 }
 
 body.theme-night .pf-reset-pos-btn {
-  background: rgba(255, 255, 255, 0.1);
-  border-color: rgba(180, 210, 255, 0.22);
+  background: rgba(255, 255, 255, 0.12);
+  border-color: rgba(180, 210, 255, 0.24);
 }
 
 .pf-card-body {
-  padding: 12px 15px 14px;
-  font-size: 12.5px;
+  padding: 18px 22px 22px;
+  font-size: 18px;
   line-height: 1.5;
+  flex: 1 1 auto;
+  overflow: hidden;
 }
 
-/* About Me 3-line container */
+/* About Me 3-line container (large readable type) */
 .pf-about-lines {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 11px;
 }
 
 .pf-about-lines p {
-  font-size: 12.5px;
+  font-size: 20px;
   line-height: 1.48;
-  opacity: 0.92;
+  opacity: 0.94;
 }
 
 /* Switchable item tabs (no internal wheel scroll needed) */
 .pf-item-tabs {
   display: flex;
   flex-wrap: wrap;
-  gap: 5px;
-  margin-bottom: 10px;
+  gap: 8px;
+  margin-bottom: 14px;
 }
 
 .pf-item-tab {
-  padding: 4px 9px;
+  padding: 6px 14px;
   border-radius: 999px;
-  border: 1px solid rgba(28, 52, 64, 0.15);
-  background: rgba(255, 255, 255, 0.45);
+  border: 1px solid rgba(28, 52, 64, 0.16);
+  background: rgba(255, 255, 255, 0.5);
   color: inherit;
-  font-size: 10.5px;
+  font-size: 14px;
   font-weight: 600;
   cursor: pointer;
   transition: background 0.18s ease, border-color 0.18s ease, color 0.18s ease;
 }
 
 .pf-item-tab:hover {
-  background: rgba(255, 255, 255, 0.85);
+  background: rgba(255, 255, 255, 0.88);
 }
 
 .pf-item-tab.is-active {
@@ -951,7 +963,7 @@ body.theme-night .pf-reset-pos-btn {
 
 body.theme-night .pf-item-tab {
   background: rgba(255, 255, 255, 0.08);
-  border-color: rgba(180, 210, 255, 0.18);
+  border-color: rgba(180, 210, 255, 0.2);
 }
 
 body.theme-night .pf-item-tab.is-active {
@@ -961,20 +973,28 @@ body.theme-night .pf-item-tab.is-active {
 }
 
 .pf-entry-meta {
-  font-size: 11px;
+  font-size: 15px;
   font-weight: 600;
   opacity: 0.72;
-  margin-bottom: 2px;
+  margin-bottom: 4px;
 }
 
 .pf-entry-heading {
-  font-size: 15px;
+  font-size: 26px;
   font-weight: 700;
-  margin-bottom: 8px;
+  margin-bottom: 12px;
+  line-height: 1.22;
+}
+
+.pf-project-summary {
+  font-size: 18px;
+  line-height: 1.48;
+  opacity: 0.94;
+  margin-bottom: 14px;
 }
 
 .pf-field {
-  margin-bottom: 7px;
+  margin-bottom: 12px;
 }
 
 .pf-field:last-child {
@@ -983,42 +1003,56 @@ body.theme-night .pf-item-tab.is-active {
 
 .pf-field-label {
   display: block;
-  font-size: 10px;
+  font-size: 13px;
   font-weight: 700;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
-  opacity: 0.62;
-  margin-bottom: 2px;
+  opacity: 0.64;
+  margin-bottom: 5px;
 }
 
 .pf-field p {
-  font-size: 12px;
-  line-height: 1.46;
-  opacity: 0.92;
+  font-size: 18px;
+  line-height: 1.48;
+  opacity: 0.94;
+}
+
+.pf-bullet-list {
+  margin: 0;
+  padding-left: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.pf-bullet-list li {
+  font-size: 17.5px;
+  line-height: 1.44;
+  opacity: 0.94;
 }
 
 /* Skills Icon Grid */
 .pf-skills-hint {
-  font-size: 11.5px;
-  opacity: 0.72;
-  margin-bottom: 10px;
+  font-size: 15px;
+  opacity: 0.76;
+  margin-bottom: 14px;
 }
 
 .pf-skills-grid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: 8px;
+  gap: 12px;
 }
 
 .pf-skill-icon-btn {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 5px;
-  padding: 10px 6px 8px;
-  border-radius: 12px;
-  border: 1px solid rgba(28, 52, 64, 0.12);
-  background: rgba(255, 255, 255, 0.56);
+  gap: 8px;
+  padding: 16px 10px 14px;
+  border-radius: 16px;
+  border: 1px solid rgba(28, 52, 64, 0.14);
+  background: rgba(255, 255, 255, 0.58);
   color: inherit;
   cursor: pointer;
   transition: transform 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
@@ -1027,21 +1061,21 @@ body.theme-night .pf-item-tab.is-active {
 .pf-skill-icon-btn:hover {
   transform: translateY(-2px) scale(1.03);
   background: rgba(255, 255, 255, 0.92);
-  box-shadow: 0 6px 16px rgba(25, 68, 86, 0.12);
+  box-shadow: 0 8px 20px rgba(25, 68, 86, 0.14);
 }
 
 body.theme-night .pf-skill-icon-btn {
-  background: rgba(255, 255, 255, 0.07);
-  border-color: rgba(180, 210, 255, 0.16);
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(180, 210, 255, 0.18);
 }
 
 body.theme-night .pf-skill-icon-btn:hover {
-  background: rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.18);
 }
 
 .pf-skill-svg {
-  width: 28px;
-  height: 28px;
+  width: 48px;
+  height: 48px;
   display: inline-flex;
 }
 
@@ -1051,10 +1085,99 @@ body.theme-night .pf-skill-icon-btn:hover {
 }
 
 .pf-skill-short {
-  font-size: 10.5px;
+  font-size: 15px;
   font-weight: 600;
   text-align: center;
-  line-height: 1.2;
+  line-height: 1.25;
+}
+
+/* PC-Browser-style 8-direction resize handles */
+.pf-resize-handle {
+  position: absolute;
+  z-index: 5;
+}
+
+.pf-resize-n {
+  top: 0;
+  left: 12px;
+  right: 12px;
+  height: 7px;
+  cursor: ns-resize;
+}
+
+.pf-resize-s {
+  bottom: 0;
+  left: 12px;
+  right: 12px;
+  height: 7px;
+  cursor: ns-resize;
+}
+
+.pf-resize-e {
+  top: 12px;
+  bottom: 12px;
+  right: 0;
+  width: 7px;
+  cursor: ew-resize;
+}
+
+.pf-resize-w {
+  top: 12px;
+  bottom: 12px;
+  left: 0;
+  width: 7px;
+  cursor: ew-resize;
+}
+
+.pf-resize-ne {
+  top: 0;
+  right: 0;
+  width: 14px;
+  height: 14px;
+  cursor: nesw-resize;
+}
+
+.pf-resize-nw {
+  top: 0;
+  left: 0;
+  width: 14px;
+  height: 14px;
+  cursor: nwse-resize;
+}
+
+.pf-resize-sw {
+  bottom: 0;
+  left: 0;
+  width: 14px;
+  height: 14px;
+  cursor: nesw-resize;
+}
+
+.pf-resize-se {
+  bottom: 0;
+  right: 0;
+  width: 18px;
+  height: 18px;
+  cursor: nwse-resize;
+}
+
+/* Subtle diagonal window-resize corner grip lines in bottom-right */
+.pf-resize-se::after {
+  content: '';
+  position: absolute;
+  right: 5px;
+  bottom: 5px;
+  width: 9px;
+  height: 9px;
+  background:
+    linear-gradient(135deg, transparent 42%, currentColor 42%, currentColor 54%, transparent 54%),
+    linear-gradient(135deg, transparent 70%, currentColor 70%, currentColor 82%, transparent 82%);
+  opacity: 0.34;
+  transition: opacity 0.2s ease;
+}
+
+.pf-resize-se:hover::after {
+  opacity: 0.78;
 }
 
 /* =========================================================
@@ -1225,12 +1348,25 @@ body.theme-night .pf-skill-pill--muted {
   .pf-card--projects,
   .pf-card--education,
   .pf-card--skills {
+    width: calc(100vw - 24px);
     left: 50%;
     right: auto;
     top: auto;
-    bottom: 66px;
+    bottom: 62px;
     margin-top: 0;
     transform: translate3d(calc(-50% + var(--drag-x)), calc(var(--drag-y) + var(--reveal-y)), 0) scale(var(--reveal-scale));
+  }
+  .pf-card-title {
+    font-size: 19px;
+  }
+  .pf-entry-heading {
+    font-size: 20px;
+  }
+  .pf-about-lines p,
+  .pf-field p,
+  .pf-project-summary,
+  .pf-bullet-list li {
+    font-size: 14.5px;
   }
   .pf-skill-modal-sheet {
     padding: 32px 22px 26px;

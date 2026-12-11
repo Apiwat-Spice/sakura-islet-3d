@@ -30,9 +30,9 @@ export interface ProjectItem {
   id: string;
   year: string;
   title: string;
-  problem: string;
-  solution: string;
   summary: string;
+  problem: string[];
+  solution: string[];
 }
 
 export interface EducationItem {
@@ -126,34 +126,46 @@ export const PORTFOLIO_DATA: PortfolioContent = {
       id: 'proj-1',
       year: '2026',
       title: 'Sakura Islet 3D Portfolio',
-      problem:
-        'Traditional flat portfolios struggle to hold attention or showcase interactive graphics craft firsthand.',
-      solution:
-        'Built a real-time Three.js island with four seasons, dynamic day/night skies, mirror reflections, and scroll choreography.',
       summary:
-        'An atmospheric WebGL portfolio pairing serene Japanese bonsai aesthetics with responsive spatial UI.',
+        'An atmospheric WebGL portfolio pairing serene Japanese bonsai aesthetics with responsive spatial storytelling.',
+      problem: [
+        'Traditional flat portfolios struggle to hold visitor attention or prove real-time 3D craft.',
+        'Heavy 3D web demos often stall on mobile devices or interfere with standard scrolling.',
+      ],
+      solution: [
+        'Built a real-time Three.js island with four seasons, dynamic day/night lighting, and mirror water reflections.',
+        'Choreographed a dedicated 6-stage scroll camera paired with draggable, resizable glass UI cards.',
+      ],
     },
     {
       id: 'proj-2',
       year: '2025',
       title: 'AeroRoom Spatial Configurator',
-      problem:
-        'E-commerce buyers could not judge lighting, scale, or finishes from static product photos.',
-      solution:
-        'Created a browser-based PBR configurator with instant material swaps, soft shadows, and mobile touch orbiting.',
       summary:
-        'Interactive 3D showcase deployed to edge CDN that boosted product page engagement by 3.2×.',
+        'Interactive 3D product showcase deployed to edge CDN that boosted customer page engagement by 3.2×.',
+      problem: [
+        'Online buyers could not judge lighting, material finishes, or room scale from static photos.',
+        'Legacy 3D viewers required bulky downloads and broke touch navigation on phones.',
+      ],
+      solution: [
+        'Created a lightweight PBR configurator with instant finish swaps and physically-based soft shadows.',
+        'Optimized glTF meshes and added smooth damped touch orbiting for 60 FPS mobile browsing.',
+      ],
     },
     {
       id: 'proj-3',
       year: '2024',
       title: 'PulseFlow Analytics Canvas',
-      problem:
-        'Operations teams had to jump between five separate dashboards to spot live service bottlenecks.',
-      solution:
-        'Unified real-time telemetry into a single zoomable node-graph canvas with instant filtering and alert trails.',
       summary:
-        'High-frequency WebSocket visualization tool built with TypeScript and hardware-accelerated canvas rendering.',
+        'High-frequency telemetry visualization built with TypeScript and hardware-accelerated canvas rendering.',
+      problem: [
+        'Operations teams had to jump across five disconnected dashboards to spot live bottlenecks.',
+        'Dense log tables hid cascading latency spikes during peak traffic incidents.',
+      ],
+      solution: [
+        'Unified live service metrics into a single zoomable node-graph canvas with instant filtering.',
+        'Added real-time alert trails over WebSockets so engineers isolate root causes in seconds.',
+      ],
     },
   ],
 
