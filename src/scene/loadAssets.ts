@@ -164,8 +164,8 @@ export async function loadIsletAssets(
   [s2a, s2b, s2c, s3a, s3b, s3c].forEach((s) => normalizeToSize(s, 0.92));
 
   // Bushes tucked cleanly on top of the mossy rock shoulders flanking the bonsai trunk
-  placePart(group, s2a, [-1.18, 0.22, 0.08], [0, 0.5, 0.08], [1.22, 1.05, 1.22]);
-  placePart(group, s3b, [-1.52, 0.14, 0.22], [0, 2.2, 0.05], [0.95, 0.85, 0.95]);
+  placePart(group, s2a, [-1.38, 0.18, -0.18], [0, 0.5, 0.08], [1.15, 0.98, 1.15]);
+  placePart(group, s3b, [-1.72, 0.12, 0.14], [0, 2.2, 0.05], [0.9, 0.8, 0.9]);
   placePart(group, s2b, [0.96, 0.32, -0.06], [0, -0.8, -0.05], [1.05, 0.92, 1.05]);
   placePart(group, s3a, [1.48, 0.22, 0.08], [0, 1.1, -0.08], [1.28, 1.1, 1.22]);
   placePart(group, s2c, [1.86, 0.12, 0.16], [0, 2.9, -0.06], [0.92, 0.8, 0.92]);

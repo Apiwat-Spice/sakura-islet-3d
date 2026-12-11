@@ -238,13 +238,13 @@ export function createDayNightSystem(
   const stars = new THREE.Points(starGeo, starMat);
   scene.add(stars);
 
-  // 4. Visible Glowing Moon & Halo
+  // 4. Visible Glowing Full Moon & Atmospheric Halo
   const moonGroup = new THREE.Group();
   const moonMesh = new THREE.Mesh(
-    new THREE.SphereGeometry(6.8, 32, 32),
+    new THREE.SphereGeometry(9.2, 36, 36),
     new THREE.MeshBasicMaterial({
       map: createMoonTexture(),
-      color: new THREE.Color('#eef5ff'),
+      color: new THREE.Color('#f6faff'),
       fog: false,
       transparent: true,
       opacity: 0,
@@ -253,7 +253,7 @@ export function createDayNightSystem(
   const moonHalo = new THREE.Sprite(
     new THREE.SpriteMaterial({
       map: createHaloTexture(),
-      color: new THREE.Color('#9ec4ff'),
+      color: new THREE.Color('#b6d4ff'),
       transparent: true,
       opacity: 0,
       blending: THREE.AdditiveBlending,
@@ -261,7 +261,7 @@ export function createDayNightSystem(
       fog: false,
     })
   );
-  moonHalo.scale.set(44, 44, 1);
+  moonHalo.scale.set(66, 66, 1);
   moonGroup.add(moonMesh, moonHalo);
   scene.add(moonGroup);
 
@@ -270,8 +270,8 @@ export function createDayNightSystem(
   sunLight.castShadow = true;
   sunLight.shadow.mapSize.set(2048, 2048);
   sunLight.shadow.camera.near = 2;
-  sunLight.shadow.camera.far = 42;
-  const shadowExtent = 7.2;
+  sunLight.shadow.camera.far = 52;
+  const shadowExtent = 9.5;
   sunLight.shadow.camera.left = -shadowExtent;
   sunLight.shadow.camera.right = shadowExtent;
   sunLight.shadow.camera.top = shadowExtent;
@@ -281,18 +281,19 @@ export function createDayNightSystem(
   scene.add(sunLight);
   scene.add(sunLight.target);
 
-  // 6. Real-Time Shadow-Casting Moon DirectionalLight (takes over smoothly at night)
-  const moonLight = new THREE.DirectionalLight('#9abfff', 0);
+  // 6. Real-Time Shadow-Casting Moon DirectionalLight (wider frustum so long tree shadows stretch cleanly across the water)
+  const moonLight = new THREE.DirectionalLight('#b4d2ff', 0);
   moonLight.castShadow = true;
   moonLight.shadow.mapSize.set(2048, 2048);
   moonLight.shadow.camera.near = 2;
-  moonLight.shadow.camera.far = 42;
-  moonLight.shadow.camera.left = -shadowExtent;
-  moonLight.shadow.camera.right = shadowExtent;
-  moonLight.shadow.camera.top = shadowExtent;
-  moonLight.shadow.camera.bottom = -shadowExtent;
-  moonLight.shadow.bias = -0.0005;
-  moonLight.shadow.normalBias = 0.028;
+  moonLight.shadow.camera.far = 65;
+  const moonShadowExtent = 14.5;
+  moonLight.shadow.camera.left = -moonShadowExtent;
+  moonLight.shadow.camera.right = moonShadowExtent;
+  moonLight.shadow.camera.top = moonShadowExtent;
+  moonLight.shadow.camera.bottom = -moonShadowExtent;
+  moonLight.shadow.bias = -0.00045;
+  moonLight.shadow.normalBias = 0.025;
   scene.add(moonLight);
   scene.add(moonLight.target);
 
@@ -340,18 +341,18 @@ export function createDayNightSystem(
 
   const cDayWater = new THREE.Color('#89d1e0');
   const cSunsetWater = new THREE.Color('#5a5a75');
-  const cNightWater = new THREE.Color('#081326');
+  const cNightWater = new THREE.Color('#13284a');
 
   const cDaySun = new THREE.Color('#fffaf0');
   const cSunsetSun = new THREE.Color('#ff894c');
-  const cMoonSpec = new THREE.Color('#b6d2ff');
+  const cMoonSpec = new THREE.Color('#dceaff');
 
   const cHemiDaySky = new THREE.Color('#cef0fa');
   const cHemiDayGnd = new THREE.Color('#7fc8da');
   const cHemiSunsetSky = new THREE.Color('#ffb58a');
   const cHemiSunsetGnd = new THREE.Color('#4a3c58');
-  const cHemiNightSky = new THREE.Color('#355182');
-  const cHemiNightGnd = new THREE.Color('#101d36');
+  const cHemiNightSky = new THREE.Color('#4d72b0');
+  const cHemiNightGnd = new THREE.Color('#192c4e');
 
   const updateEnvironmentMap = () => {
     const key = `${Math.round(state.timeHours * 6)}_${Math.round(state.azimuthDeg / 8)}`;
@@ -393,9 +394,11 @@ export function createDayNightSystem(
       Math.sin(az) * cosElev
     ).normalize();
 
-    // Moon arcs gracefully across the night sky in view of the default reflection framing
-    const moonElev = Math.max(-0.4, -Math.sin(dayAngle) * THREE.MathUtils.degToRad(34) + 0.06);
-    const moonAz = -Math.PI * 0.56 + ((h < 12 ? h + 24 : h) - 22.5) * 0.16 + THREE.MathUtils.degToRad(state.azimuthDeg) * 0.5;
+    // Moon arcs cleanly across the upper rear night sky (-Z hemisphere) right inside the default camera framing
+    // (~12° elevation at 22:30) so the glowing full moon reflects on the water and casts long tree shadows forward.
+    const moonElev = Math.max(-0.32, -Math.sin(dayAngle) * THREE.MathUtils.degToRad(11.5) + 0.028);
+    const nightClock = h < 12 ? h + 24 : h; // 18..30 across the night
+    const moonAz = -Math.PI * 0.41 + (nightClock - 22.5) * 0.14 + THREE.MathUtils.degToRad(state.azimuthDeg + 38) * 0.65;
     tmpMoonDir.set(
       Math.cos(moonAz) * Math.cos(moonElev),
       Math.sin(moonElev),
@@ -442,25 +445,25 @@ export function createDayNightSystem(
 
     // Stars & Moon visibility
     starUniforms.uOpacity.value = THREE.MathUtils.smoothstep(nightFactor, 0.22, 0.92);
-    moonGroup.position.copy(tmpMoonDir).multiplyScalar(255);
-    const moonVisible = THREE.MathUtils.smoothstep(tmpMoonDir.y, -0.02, 0.12) * THREE.MathUtils.smoothstep(nightFactor, 0.15, 0.78);
+    moonGroup.position.copy(tmpMoonDir).multiplyScalar(235);
+    const moonVisible = THREE.MathUtils.smoothstep(tmpMoonDir.y, -0.02, 0.1) * THREE.MathUtils.smoothstep(nightFactor, 0.14, 0.72);
     (moonMesh.material as THREE.MeshBasicMaterial).opacity = moonVisible;
-    (moonHalo.material as THREE.SpriteMaterial).opacity = moonVisible * 0.78;
+    (moonHalo.material as THREE.SpriteMaterial).opacity = moonVisible * 0.92;
     moonGroup.visible = moonVisible > 0.01;
 
     // Directional Sun Light & Shadows
     const sunIntensity = Math.pow(dayFactor, 0.85) * 2.55 + twilightFactor * 0.65;
     sunLight.intensity = sunIntensity;
     sunLight.color.copy(cDaySun).lerp(cSunsetSun, twilightFactor * 0.92);
-    sunLight.position.copy(tmpSunDir).multiplyScalar(18);
+    sunLight.position.copy(tmpSunDir).multiplyScalar(20);
     sunLight.castShadow = sunIntensity > 0.18;
 
-    // Directional Moon Light & Shadows (crisp silver-blue moon shadows at night!)
-    const moonElevFactor = THREE.MathUtils.smoothstep(tmpMoonDir.y, 0.02, 0.28);
-    const moonIntensity = nightFactor * moonElevFactor * 1.48;
+    // Directional Moon Light & Shadows (casts crisp moonlit shadows of the sakura tree onto the water!)
+    const moonElevFactor = THREE.MathUtils.smoothstep(tmpMoonDir.y, 0.02, 0.22);
+    const moonIntensity = nightFactor * moonElevFactor * 2.15;
     moonLight.intensity = moonIntensity;
-    moonLight.position.copy(tmpMoonDir).multiplyScalar(18);
-    moonLight.castShadow = moonIntensity > 0.15 && !sunLight.castShadow;
+    moonLight.position.copy(tmpMoonDir).multiplyScalar(24);
+    moonLight.castShadow = moonIntensity > 0.12 && !sunLight.castShadow;
 
     // Active light direction for water specular shimmer
     if (nightFactor > 0.65 && tmpMoonDir.y > 0) {
@@ -469,25 +472,25 @@ export function createDayNightSystem(
       state.activeLightDir.copy(tmpSunDir);
     }
 
-    // Hemisphere ambient & gentle fill
+    // Hemisphere ambient & gentle fill (bright enough at night so sakura tree reflects clearly on water)
     hemiLight.color.copy(cHemiDaySky).lerp(cHemiSunsetSky, twilightFactor).lerp(cHemiNightSky, nightFactor);
     hemiLight.groundColor.copy(cHemiDayGnd).lerp(cHemiSunsetGnd, twilightFactor).lerp(cHemiNightGnd, nightFactor);
-    hemiLight.intensity = THREE.MathUtils.lerp(1.22, 0.56, nightFactor);
+    hemiLight.intensity = THREE.MathUtils.lerp(1.22, 0.88, nightFactor);
 
     fillLight.color.copy(hemiLight.color);
-    fillLight.intensity = THREE.MathUtils.lerp(0.32, 0.18, nightFactor);
+    fillLight.intensity = THREE.MathUtils.lerp(0.32, 0.34, nightFactor);
 
     // Horizon fog matches sky horizon seamlessly
     fog.color.copy(horCol);
-    fog.density = THREE.MathUtils.lerp(0.0112, 0.0085, nightFactor);
+    fog.density = THREE.MathUtils.lerp(0.0112, 0.0075, nightFactor);
 
-    // Water colors & specular
+    // Water colors & specular (calm glassy surface so tree, lantern & moon reflect clearly at day and night)
     state.waterColor.copy(cDayWater).lerp(cSunsetWater, twilightFactor * 0.85).lerp(cNightWater, nightFactor);
     state.waterSpecularColor.copy(cDaySun).lerp(cSunsetSun, twilightFactor).lerp(cMoonSpec, nightFactor);
-    state.waterDistortion = THREE.MathUtils.lerp(0.38, 0.32, nightFactor);
+    state.waterDistortion = THREE.MathUtils.lerp(0.35, 0.18, nightFactor);
 
     // Exposure tuning for realistic dynamic range
-    renderer.toneMappingExposure = THREE.MathUtils.lerp(0.98, 0.96, nightFactor) + twilightFactor * 0.05;
+    renderer.toneMappingExposure = THREE.MathUtils.lerp(0.98, 1.08, nightFactor) + twilightFactor * 0.05;
 
     updateEnvironmentMap();
   };

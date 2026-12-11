@@ -5,6 +5,8 @@ import { createReflectiveWater } from './scene/water';
 import { createDayNightSystem } from './scene/dayNight';
 import { loadIsletAssets } from './scene/loadAssets';
 import { createSakuraBonsaiTree } from './scene/sakuraTree';
+import { createJapaneseLantern } from './scene/lantern';
+import { createPerchedYellowBird } from './scene/yellowBird';
 import { createAmbientParticles } from './scene/particles';
 import { createDayNightControlPanel } from './ui/controlPanel';
 
@@ -66,12 +68,59 @@ async function bootstrap(): Promise<void> {
     createSakuraBonsaiTree(textureLoader),
   ]);
 
-  scene.add(waterHandle.water);
+  scene.add(waterHandle.group);
   scene.add(isletAssets.group);
   scene.add(sakuraTree.group);
 
+  // Cute yellow songbird perched on the inner branch tucked beneath the cherry blossom canopy
+  const yellowBird = createPerchedYellowBird(sakuraTree.group, [1.34, 0.09]);
+  scene.add(yellowBird.group);
+
+  if (loadingText) loadingText.textContent = 'Placing Japanese lantern...';
+  const lantern = await createJapaneseLantern(isletAssets.group, [-1.14, 0.44], 0.88);
+  scene.add(lantern.group);
+
   const particles = createAmbientParticles();
   scene.add(particles.group);
+
+  // Interactive click & hover raycasting for toggling the Japanese lantern light
+  const raycaster = new THREE.Raycaster();
+  const pointerNdc = new THREE.Vector2();
+  let pointerDownX = 0;
+  let pointerDownY = 0;
+  let isHoveringLantern = false;
+
+  const hitTestLantern = (clientX: number, clientY: number): boolean => {
+    const rect = canvas.getBoundingClientRect();
+    pointerNdc.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+    pointerNdc.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+    raycaster.setFromCamera(pointerNdc, camera);
+    return raycaster.intersectObjects(lantern.hitMeshes, true).length > 0;
+  };
+
+  canvas.addEventListener(
+    'pointermove',
+    (e) => {
+      const hovered = hitTestLantern(e.clientX, e.clientY);
+      if (hovered !== isHoveringLantern) {
+        isHoveringLantern = hovered;
+        document.body.classList.toggle('hover-interactive', hovered);
+      }
+    },
+    { passive: true }
+  );
+
+  canvas.addEventListener('pointerdown', (e) => {
+    pointerDownX = e.clientX;
+    pointerDownY = e.clientY;
+  });
+
+  canvas.addEventListener('pointerup', (e) => {
+    const moved = Math.hypot(e.clientX - pointerDownX, e.clientY - pointerDownY);
+    if (moved < 6 && hitTestLantern(e.clientX, e.clientY)) {
+      lantern.toggle();
+    }
+  });
 
   // Camera mode: checkbox unchecked (0) = Scroll-only guided orbit to behind close-up;
   // checkbox checked (1) = Free OrbitControls camera.
@@ -238,9 +287,12 @@ async function bootstrap(): Promise<void> {
       dayNight.state.activeLightDir,
       dayNight.state.waterColor,
       dayNight.state.waterSpecularColor,
-      dayNight.state.waterDistortion
+      dayNight.state.waterDistortion,
+      dayNight.state.nightFactor
     );
     sakuraTree.update(elapsed, dayNight.state.nightFactor, dayNight.state.sunDir);
+    yellowBird.update(elapsed);
+    lantern.update(delta, elapsed, dayNight.state.nightFactor);
     particles.update(delta, elapsed, dayNight.state.nightFactor);
     panel.sync(
       dayNight.state.timeHours,

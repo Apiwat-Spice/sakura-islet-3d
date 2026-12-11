@@ -35,6 +35,11 @@ body.mode-scroll #scene-canvas:active {
   cursor: ns-resize;
 }
 
+body.hover-interactive #scene-canvas,
+body.hover-interactive.mode-scroll #scene-canvas {
+  cursor: pointer;
+}
+
 /* Loading overlay */
 #loading-overlay {
   position: fixed;

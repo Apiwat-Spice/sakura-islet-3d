@@ -672,7 +672,7 @@ export async function createSakuraBonsaiTree(textureLoader: THREE.TextureLoader)
       uNightFactor.value = nightFactor;
       uSunDir.value.copy(sunDir);
       // Slight gentle moonlit bloom visibility at night
-      blossomMat.emissiveIntensity = THREE.MathUtils.lerp(0.015, 0.16, nightFactor);
+      blossomMat.emissiveIntensity = THREE.MathUtils.lerp(0.015, 0.28, nightFactor);
     },
   };
 }
