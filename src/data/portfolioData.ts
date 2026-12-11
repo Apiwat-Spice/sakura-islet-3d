@@ -147,7 +147,7 @@ export const PORTFOLIO_DATA: PortfolioContent = {
   experiences: [
     {
       id: 'exp-nt',
-      year: 'Nov 11, 2024 – Present',
+      year: '23 Nov 2026 – 27 March 2027 (4 months)',
       company: 'National Telecom',
       location: 'Bangkok, Thailand',
       role: 'Research Assistant Intern',
@@ -286,6 +286,10 @@ export const PORTFOLIO_DATA: PortfolioContent = {
       ],
       links: [
         { label: 'GitHub Repo', url: 'https://github.com/Apiwat-Spice/sakura-islet-3d' },
+        {
+          label: 'Chat Summary (.md)',
+          url: 'https://github.com/Apiwat-Spice/sakura-islet-3d/blob/main/HANDOFF_SUMMARY.md',
+        },
       ],
     },
   ],

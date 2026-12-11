@@ -18,6 +18,9 @@ export interface PortfolioOverlayHandle {
 const DRAG_GRIP_SVG = `<svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><circle cx="5.5" cy="4" r="1.2"/><circle cx="10.5" cy="4" r="1.2"/><circle cx="5.5" cy="8" r="1.2"/><circle cx="10.5" cy="8" r="1.2"/><circle cx="5.5" cy="12" r="1.2"/><circle cx="10.5" cy="12" r="1.2"/></svg>`;
 const RESET_SVG = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>`;
 const CLOSE_SVG = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>`;
+// Bold geometric external-link icon matching user's Image 1 (open square frame + diagonal upper-right arrow)
+const EXTERNAL_LINK_SVG = `<svg class="pf-ext-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M2 2h7.5v3.2H5.2v13.6h13.6v-4.3H22V22H2V2Zm10.4 0H22v9.6l-3.4-3.4-5.7 5.7-2.8-2.8 5.7-5.7L12.4 2Z"/></svg>`;
+const COPY_SVG = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>`;
 
 interface CardState {
   stageId: PortfolioStageId;
@@ -325,8 +328,8 @@ export function createPortfolioOverlay(
     return card;
   };
 
-  // --- Stage 2: About Me (real bio + clickable Contact icons on RIGHT of the lantern) ---
-  registerDraggableCard(
+  // --- Stage 2: About Me (real bio + clickable GitHub/LinkedIn links + Copy-to-Clipboard Email row) ---
+  const aboutCard = registerDraggableCard(
     'about',
     0.2,
     'pf-card--about',
@@ -335,20 +338,75 @@ export function createPortfolioOverlay(
     `<p class="pf-about-bio">${data.about.bio}</p>
      <div class="pf-contact-list" aria-label="Contact links">
        ${data.about.contacts
-         .map(
-           (c) => `
-         <a
-           class="pf-contact-link"
-           href="${c.href}"
-           ${c.id === 'email' ? '' : 'target="_blank" rel="noopener noreferrer"'}
-         >
-           <span class="pf-contact-icon">${c.iconSvg}</span>
-           <span class="pf-contact-text">${c.label}</span>
-         </a>`
-         )
+         .map((c) => {
+           if (c.id === 'email') {
+             return `
+               <div class="pf-contact-row">
+                 <div class="pf-contact-row-left">
+                   <span class="pf-contact-icon">${c.iconSvg}</span>
+                   <span class="pf-contact-text">${c.label}</span>
+                 </div>
+                 <button
+                   type="button"
+                   class="pf-copy-btn"
+                   data-copy-text="${c.label}"
+                   aria-label="Copy email address"
+                 >
+                   ${COPY_SVG}
+                   <span class="pf-copy-label">Copy</span>
+                 </button>
+               </div>`;
+           }
+           return `
+             <a
+               class="pf-contact-link"
+               href="${c.href}"
+               target="_blank"
+               rel="noopener noreferrer"
+             >
+               <span class="pf-contact-icon">${c.iconSvg}</span>
+               <span class="pf-contact-text">${c.label}</span>
+             </a>`;
+         })
          .join('')}
      </div>`
   );
+
+  aboutCard.addEventListener('click', async (e) => {
+    const copyBtn = (e.target as HTMLElement | null)?.closest<HTMLButtonElement>('.pf-copy-btn');
+    if (!copyBtn) return;
+    e.stopPropagation();
+    const text = copyBtn.dataset.copyText ?? '';
+    if (!text) return;
+
+    let copied = false;
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(text);
+        copied = true;
+      }
+    } catch {
+      copied = false;
+    }
+    if (!copied) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      ta.remove();
+    }
+
+    const labelEl = copyBtn.querySelector<HTMLSpanElement>('.pf-copy-label');
+    copyBtn.classList.add('is-copied');
+    if (labelEl) labelEl.textContent = 'Copied!';
+    window.setTimeout(() => {
+      copyBtn.classList.remove('is-copied');
+      if (labelEl) labelEl.textContent = 'Copy';
+    }, 1800);
+  });
 
   // --- Stage 3: Experience (on LEFT while yellow bird is on RIGHT) ---
   let expIndex = 0;
@@ -401,21 +459,47 @@ export function createPortfolioOverlay(
     expBody.innerHTML = renderExperienceBody();
   });
 
-  // --- Stage 4: Projects (behind the tree, summary first without label + bulleted Problem/Solution + repo links) ---
+  // --- Stage 4: Projects (Image 2 pagination bar + Image 1 external-link icons + summary-first + bulleted Problem/Solution) ---
   let projIndex = 0;
+
+  const renderProjectPagination = (currentIdx: number, total: number): string => {
+    const pages: (number | 'ellipsis')[] = [];
+    if (total <= 5) {
+      for (let i = 0; i < total; i++) pages.push(i);
+    } else if (currentIdx <= 2) {
+      pages.push(0, 1, 2, 3, 'ellipsis', total - 1);
+    } else if (currentIdx >= total - 3) {
+      pages.push(0, 'ellipsis', total - 4, total - 3, total - 2, total - 1);
+    } else {
+      pages.push(0, 'ellipsis', currentIdx - 1, currentIdx, currentIdx + 1, 'ellipsis', total - 1);
+    }
+
+    const isFirst = currentIdx === 0;
+    const isLast = currentIdx === total - 1;
+
+    return `
+      <nav class="pf-pagination" aria-label="Projects pagination">
+        <button type="button" class="pf-page-btn pf-page-nav" data-proj-idx="0" ${isFirst ? 'disabled' : ''}>« First</button>
+        <button type="button" class="pf-page-btn pf-page-nav" data-proj-idx="${Math.max(0, currentIdx - 1)}" ${isFirst ? 'disabled' : ''}>‹ Back</button>
+        ${pages
+          .map((p) => {
+            if (p === 'ellipsis') {
+              return `<span class="pf-page-ellipsis" aria-hidden="true">…</span>`;
+            }
+            const title = data.projects[p]?.title ?? `Project ${p + 1}`;
+            return `<button type="button" class="pf-page-btn pf-page-num${p === currentIdx ? ' is-active' : ''}" data-proj-idx="${p}" title="${title}" aria-current="${p === currentIdx ? 'page' : 'false'}">${p + 1}</button>`;
+          })
+          .join('')}
+        <button type="button" class="pf-page-btn pf-page-nav" data-proj-idx="${Math.min(total - 1, currentIdx + 1)}" ${isLast ? 'disabled' : ''}>Next ›</button>
+        <button type="button" class="pf-page-btn pf-page-nav" data-proj-idx="${total - 1}" ${isLast ? 'disabled' : ''}>Last »</button>
+      </nav>
+    `;
+  };
+
   const renderProjectsBody = () => {
     const item = data.projects[projIndex];
     return `
-      <div class="pf-item-tabs" role="tablist" aria-label="Projects">
-        ${data.projects
-          .map(
-            (pr, idx) => `
-          <button type="button" class="pf-item-tab${idx === projIndex ? ' is-active' : ''}" data-proj-idx="${idx}" title="${pr.title}">
-            ${pr.year} · #${idx + 1}
-          </button>`
-          )
-          .join('')}
-      </div>
+      ${renderProjectPagination(projIndex, data.projects.length)}
       <div class="pf-entry">
         <div class="pf-entry-header-row">
           <span class="pf-entry-meta">${item.year}</span>
@@ -423,7 +507,7 @@ export function createPortfolioOverlay(
             ${item.links
               .map(
                 (lk) =>
-                  `<a class="pf-project-link" href="${lk.url}" target="_blank" rel="noopener noreferrer">${lk.label} ↗</a>`
+                  `<a class="pf-project-link" href="${lk.url}" target="_blank" rel="noopener noreferrer"><span>${lk.label}</span>${EXTERNAL_LINK_SVG}</a>`
               )
               .join('')}
           </div>

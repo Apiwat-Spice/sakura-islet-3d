@@ -960,6 +960,76 @@ body.theme-night .pf-contact-list {
   transform: translateX(3px);
 }
 
+.pf-contact-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 8px 6px 12px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.5);
+  border: 1px solid rgba(28, 52, 64, 0.12);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+body.theme-night .pf-contact-row {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(180, 210, 255, 0.18);
+}
+
+.pf-contact-row-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.pf-copy-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 11px;
+  border-radius: 8px;
+  border: 1px solid rgba(28, 52, 64, 0.16);
+  background: rgba(255, 255, 255, 0.82);
+  color: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background 0.18s ease, color 0.18s ease, border-color 0.18s ease, transform 0.15s ease;
+}
+
+.pf-copy-btn:hover {
+  background: #182b34;
+  border-color: #182b34;
+  color: #ffffff;
+}
+
+.pf-copy-btn.is-copied {
+  background: #16a34a;
+  border-color: #16a34a;
+  color: #ffffff;
+}
+
+body.theme-night .pf-copy-btn {
+  background: rgba(255, 255, 255, 0.14);
+  border-color: rgba(180, 210, 255, 0.24);
+}
+
+body.theme-night .pf-copy-btn:hover {
+  background: #7da7f8;
+  border-color: #7da7f8;
+  color: #081224;
+}
+
+body.theme-night .pf-copy-btn.is-copied {
+  background: #22c55e;
+  border-color: #22c55e;
+  color: #052010;
+}
+
 body.theme-night .pf-contact-link {
   background: rgba(255, 255, 255, 0.08);
   border-color: rgba(180, 210, 255, 0.18);
@@ -1020,14 +1090,23 @@ body.theme-night .pf-entry-role {
 }
 
 .pf-project-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   font-size: 12.5px;
   font-weight: 600;
-  padding: 3px 10px;
+  padding: 4px 10px;
   border-radius: 999px;
   background: rgba(230, 125, 161, 0.16);
   color: #a83c63;
   text-decoration: none;
   transition: background 0.18s ease, color 0.18s ease;
+}
+
+.pf-ext-icon {
+  width: 11px;
+  height: 11px;
+  flex-shrink: 0;
 }
 
 .pf-project-link:hover {
@@ -1043,6 +1122,87 @@ body.theme-night .pf-project-link {
 body.theme-night .pf-project-link:hover {
   background: #7da7f8;
   color: #081224;
+}
+
+/* Projects Pagination Bar (Image 2 style: First / Back / 1 2 3 ... N / Next / Last) */
+.pf-pagination {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-bottom: 14px;
+}
+
+.pf-page-btn {
+  height: 30px;
+  padding: 0 9px;
+  border-radius: 7px;
+  border: 1px solid rgba(28, 52, 64, 0.18);
+  background: rgba(255, 255, 255, 0.8);
+  color: #1c3440;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.16s ease, color 0.16s ease, border-color 0.16s ease, opacity 0.16s ease;
+}
+
+.pf-page-num {
+  min-width: 30px;
+  padding: 0 6px;
+}
+
+.pf-page-btn:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 1);
+  border-color: rgba(28, 52, 64, 0.36);
+}
+
+.pf-page-btn:disabled {
+  opacity: 0.38;
+  cursor: default;
+}
+
+.pf-page-btn.is-active {
+  background: #111827;
+  border-color: #111827;
+  color: #ffffff;
+}
+
+.pf-page-ellipsis {
+  height: 30px;
+  min-width: 24px;
+  border-radius: 7px;
+  border: 1px solid rgba(28, 52, 64, 0.14);
+  background: rgba(255, 255, 255, 0.55);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  font-weight: 700;
+  opacity: 0.72;
+}
+
+body.theme-night .pf-page-btn {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(180, 210, 255, 0.22);
+  color: #e6f0ff;
+}
+
+body.theme-night .pf-page-btn:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.18);
+}
+
+body.theme-night .pf-page-btn.is-active {
+  background: #e6f0ff;
+  border-color: #e6f0ff;
+  color: #081224;
+}
+
+body.theme-night .pf-page-ellipsis {
+  background: rgba(255, 255, 255, 0.06);
+  border-color: rgba(180, 210, 255, 0.16);
 }
 
 /* Education Institutional Logo Header */
