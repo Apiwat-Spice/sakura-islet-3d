@@ -1,0 +1,678 @@
+import * as THREE from 'three';
+
+export interface SakuraTreeHandle {
+  group: THREE.Group;
+  update: (elapsed: number, nightFactor: number, sunDir: THREE.Vector3) => void;
+}
+
+interface BranchSpec {
+  points: [number, number, number][];
+  radiusStart: number;
+  radiusEnd: number;
+  tubularSegments?: number;
+  radialSegments?: number;
+  twists?: number;
+}
+
+interface CanopyPadSpec {
+  center: [number, number, number];
+  radiusX: number;
+  radiusY: number;
+  radiusZ: number;
+  count: number;
+  scaleRange: [number, number];
+}
+
+function createSeededRandom(seed: number): () => number {
+  let s = seed >>> 0;
+  return () => {
+    s = (s * 1664525 + 1013904223) >>> 0;
+    return s / 4294967296;
+  };
+}
+
+/**
+ * Builds an organically tapered, slightly gnarled 3D tube along a CatmullRomCurve3.
+ */
+function createTaperedBranchGeometry(spec: BranchSpec, rand: () => number): THREE.BufferGeometry {
+  const curvePoints = spec.points.map(([x, y, z]) => new THREE.Vector3(x, y, z));
+  const curve = new THREE.CatmullRomCurve3(curvePoints, false, 'catmullrom', 0.5);
+  const tubularSegments = spec.tubularSegments ?? 26;
+  const radialSegments = spec.radialSegments ?? 10;
+  const frames = curve.computeFrenetFrames(tubularSegments, false);
+
+  const positions: number[] = [];
+  const normals: number[] = [];
+  const uvs: number[] = [];
+  const indices: number[] = [];
+
+  const P = new THREE.Vector3();
+  const N = new THREE.Vector3();
+  const B = new THREE.Vector3();
+  const vertex = new THREE.Vector3();
+  const normal = new THREE.Vector3();
+
+  const phaseOffset = rand() * Math.PI * 2;
+  const twistRate = spec.twists ?? 1.2;
+
+  for (let i = 0; i <= tubularSegments; i++) {
+    const t = i / tubularSegments;
+    curve.getPointAt(t, P);
+    N.copy(frames.normals[i]);
+    B.copy(frames.binormals[i]);
+
+    // Smooth root flare near t=0 and gradual natural taper
+    const baseRadius = THREE.MathUtils.lerp(spec.radiusStart, spec.radiusEnd, Math.pow(t, 0.85));
+    const rootFlare = spec.radiusStart > 0.14 ? Math.pow(Math.max(0, 1 - t * 4.2), 2.2) * 0.11 : 0;
+
+    for (let j = 0; j <= radialSegments; j++) {
+      const v = (j / radialSegments) * Math.PI * 2;
+      const twistedV = v + t * twistRate + phaseOffset;
+      const ridge =
+        1 +
+        0.075 * Math.sin(twistedV * 3 + t * 5) +
+        0.04 * Math.cos(twistedV * 5 - t * 3);
+      const r = (baseRadius + rootFlare * (0.7 + 0.5 * Math.sin(v * 4 + phaseOffset))) * ridge;
+
+      const sin = Math.sin(v);
+      const cos = -Math.cos(v);
+
+      normal.x = cos * N.x + sin * B.x;
+      normal.y = cos * N.y + sin * B.y;
+      normal.z = cos * N.z + sin * B.z;
+      normal.normalize();
+
+      vertex.copy(P).addScaledVector(normal, r);
+
+      positions.push(vertex.x, vertex.y, vertex.z);
+      normals.push(normal.x, normal.y, normal.z);
+      uvs.push(j / radialSegments, t * 4.0);
+    }
+  }
+
+  for (let i = 1; i <= tubularSegments; i++) {
+    for (let j = 1; j <= radialSegments; j++) {
+      const a = (radialSegments + 1) * (i - 1) + (j - 1);
+      const b = (radialSegments + 1) * i + (j - 1);
+      const c = (radialSegments + 1) * i + j;
+      const d = (radialSegments + 1) * (i - 1) + j;
+      indices.push(a, b, d);
+      indices.push(b, c, d);
+    }
+  }
+
+  const geom = new THREE.BufferGeometry();
+  geom.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geom.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+  geom.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geom.setIndex(indices);
+  geom.computeVertexNormals();
+  return geom;
+}
+
+/**
+ * Generates a high-detail botanical cherry blossom cluster texture (512x512 RGBA).
+ */
+function createSakuraClusterTexture(): THREE.CanvasTexture {
+  const size = 512;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d')!;
+  ctx.clearRect(0, 0, size, size);
+
+  const rand = createSeededRandom(4207);
+
+  // Soft interior pink haze behind blossoms for lushness without hard holes
+  const baseGrad = ctx.createRadialGradient(size * 0.5, size * 0.5, 22, size * 0.5, size * 0.5, size * 0.44);
+  baseGrad.addColorStop(0, 'rgba(240, 148, 178, 0.72)');
+  baseGrad.addColorStop(0.55, 'rgba(248, 176, 200, 0.32)');
+  baseGrad.addColorStop(1, 'rgba(255, 210, 225, 0.0)');
+  ctx.fillStyle = baseGrad;
+  ctx.beginPath();
+  ctx.arc(size * 0.5, size * 0.5, size * 0.44, 0, Math.PI * 2);
+  ctx.fill();
+
+  const drawFlower = (cx: number, cy: number, radius: number, rot: number, brightness: number) => {
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(rot);
+
+    // 5 notched sakura petals
+    for (let p = 0; p < 5; p++) {
+      ctx.save();
+      ctx.rotate((p * Math.PI * 2) / 5);
+
+      const grad = ctx.createRadialGradient(0, radius * 0.25, radius * 0.05, 0, radius * 0.65, radius * 0.95);
+      const rOuter = Math.min(255, Math.round(252 * brightness));
+      const gOuter = Math.min(255, Math.round(224 * brightness));
+      const bOuter = Math.min(255, Math.round(234 * brightness));
+      const rInner = Math.min(255, Math.round(232 * brightness));
+      const gInner = Math.min(255, Math.round(138 * brightness));
+      const bInner = Math.min(255, Math.round(168 * brightness));
+
+      grad.addColorStop(0, `rgba(${rInner}, ${gInner}, ${bInner}, 0.96)`);
+      grad.addColorStop(0.55, `rgba(${rOuter}, ${gOuter - 18}, ${bOuter - 12}, 0.95)`);
+      grad.addColorStop(1, `rgba(${rOuter}, ${gOuter}, ${bOuter}, 0.92)`);
+
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.bezierCurveTo(-radius * 0.48, radius * 0.28, -radius * 0.52, radius * 0.88, -radius * 0.1, radius * 0.98);
+      ctx.lineTo(0, radius * 0.82); // sakura petal notch
+      ctx.lineTo(radius * 0.1, radius * 0.98);
+      ctx.bezierCurveTo(radius * 0.52, radius * 0.88, radius * 0.48, radius * 0.28, 0, 0);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // Rosy center & tiny golden stamens
+    const core = ctx.createRadialGradient(0, 0, 1, 0, 0, radius * 0.24);
+    core.addColorStop(0, 'rgba(180, 62, 102, 0.85)');
+    core.addColorStop(1, 'rgba(225, 115, 148, 0)');
+    ctx.fillStyle = core;
+    ctx.beginPath();
+    ctx.arc(0, 0, radius * 0.24, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = 'rgba(255, 232, 178, 0.9)';
+    for (let s = 0; s < 5; s++) {
+      const a = (s * Math.PI * 2) / 5 + 0.3;
+      ctx.beginPath();
+      ctx.arc(Math.cos(a) * radius * 0.17, Math.sin(a) * radius * 0.17, Math.max(1.2, radius * 0.045), 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.restore();
+  };
+
+  // Draw ~28 layered sakura blooms clustered organically
+  for (let i = 0; i < 28; i++) {
+    const angle = rand() * Math.PI * 2;
+    const dist = Math.pow(rand(), 0.65) * size * 0.34;
+    const cx = size * 0.5 + Math.cos(angle) * dist;
+    const cy = size * 0.5 + Math.sin(angle) * dist;
+    const radius = 26 + rand() * 30;
+    const brightness = 0.84 + rand() * 0.2;
+    drawFlower(cx, cy, radius, rand() * Math.PI * 2, brightness);
+  }
+
+  // Tiny loose accent buds near outer perimeter for feathery silhouette
+  for (let i = 0; i < 18; i++) {
+    const angle = rand() * Math.PI * 2;
+    const dist = size * (0.31 + rand() * 0.12);
+    const cx = size * 0.5 + Math.cos(angle) * dist;
+    const cy = size * 0.5 + Math.sin(angle) * dist;
+    const radius = 14 + rand() * 14;
+    drawFlower(cx, cy, radius, rand() * Math.PI * 2, 0.92 + rand() * 0.12);
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+/**
+ * Crossed 3-card foliage cluster geometry so blossom sprays look volumetric from every orbit angle.
+ */
+function createCrossedClusterGeometry(): THREE.BufferGeometry {
+  const planes: THREE.PlaneGeometry[] = [];
+  const p1 = new THREE.PlaneGeometry(1, 1);
+  p1.rotateY(0);
+  planes.push(p1);
+
+  const p2 = new THREE.PlaneGeometry(1, 1);
+  p2.rotateY(Math.PI / 3);
+  p2.rotateX(0.24);
+  planes.push(p2);
+
+  const p3 = new THREE.PlaneGeometry(1, 1);
+  p3.rotateY((Math.PI * 2) / 3);
+  p3.rotateZ(-0.22);
+  planes.push(p3);
+
+  const positions: number[] = [];
+  const normals: number[] = [];
+  const uvs: number[] = [];
+  const indices: number[] = [];
+  let indexOffset = 0;
+
+  for (const p of planes) {
+    const pos = p.attributes.position;
+    const uv = p.attributes.uv;
+    for (let i = 0; i < pos.count; i++) {
+      const vx = pos.getX(i);
+      const vy = pos.getY(i);
+      const vz = pos.getZ(i);
+      positions.push(vx, vy, vz);
+      // Soft spherical outward normal so lighting wraps gently around blossom clouds
+      const n = new THREE.Vector3(vx, vy + 0.55, vz).normalize();
+      normals.push(n.x, n.y, n.z);
+      uvs.push(uv.getX(i), uv.getY(i));
+    }
+    const idx = p.index!;
+    for (let i = 0; i < idx.count; i++) {
+      indices.push(idx.getX(i) + indexOffset);
+    }
+    indexOffset += pos.count;
+    p.dispose();
+  }
+
+  const merged = new THREE.BufferGeometry();
+  merged.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  merged.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+  merged.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  merged.setIndex(indices);
+  return merged;
+}
+
+export async function createSakuraBonsaiTree(textureLoader: THREE.TextureLoader): Promise<SakuraTreeHandle> {
+  const group = new THREE.Group();
+  group.name = 'SakuraBonsaiTree';
+  const rand = createSeededRandom(20261211);
+
+  // Load Poly Haven CC0 bark PBR textures
+  const [barkDiff, barkNor, barkRough] = await Promise.all([
+    textureLoader.loadAsync('./assets/textures/bark/bark_diff.jpg'),
+    textureLoader.loadAsync('./assets/textures/bark/bark_nor.jpg'),
+    textureLoader.loadAsync('./assets/textures/bark/bark_rough.jpg'),
+  ]);
+
+  barkDiff.colorSpace = THREE.SRGBColorSpace;
+  for (const t of [barkDiff, barkNor, barkRough]) {
+    t.wrapS = THREE.RepeatWrapping;
+    t.wrapT = THREE.RepeatWrapping;
+    t.repeat.set(1.5, 2.5);
+    t.anisotropy = 4;
+  }
+
+  const barkMaterial = new THREE.MeshStandardMaterial({
+    map: barkDiff,
+    normalMap: barkNor,
+    normalScale: new THREE.Vector2(1.15, 1.15),
+    roughnessMap: barkRough,
+    roughness: 0.86,
+    metalness: 0.04,
+    // Deep weathered slate-charcoal bonsai bark tint matching the reference
+    color: new THREE.Color('#47525e'),
+  });
+
+  // Sculpted S-curve trunk, root buttresses, and sweeping cloud-pruned bonsai branches
+  const branchSpecs: BranchSpec[] = [
+    // Main sculptural S-curve trunk
+    {
+      points: [
+        [0.18, 0.24, 0.02],
+        [0.14, 0.65, 0.05],
+        [-0.36, 1.12, 0.1],
+        [-0.58, 1.48, 0.04],
+        [-0.32, 1.98, -0.05],
+        [-0.52, 2.52, -0.1],
+        [-0.18, 3.02, -0.06],
+        [0.18, 3.38, -0.02],
+      ],
+      radiusStart: 0.26,
+      radiusEnd: 0.045,
+      tubularSegments: 40,
+      radialSegments: 14,
+      twists: 1.8,
+    },
+    // Exposed bonsai root flares gripping the mossy rock mound
+    {
+      points: [
+        [0.14, 0.56, 0.02],
+        [-0.22, 0.42, 0.25],
+        [-0.64, 0.22, 0.36],
+        [-0.98, 0.06, 0.42],
+      ],
+      radiusStart: 0.13,
+      radiusEnd: 0.032,
+      tubularSegments: 16,
+    },
+    {
+      points: [
+        [0.2, 0.52, 0.04],
+        [0.52, 0.38, 0.24],
+        [0.92, 0.2, 0.34],
+        [1.26, 0.06, 0.38],
+      ],
+      radiusStart: 0.12,
+      radiusEnd: 0.03,
+      tubularSegments: 16,
+    },
+    {
+      points: [
+        [0.18, 0.55, -0.05],
+        [-0.08, 0.36, -0.34],
+        [-0.38, 0.16, -0.58],
+        [-0.66, 0.04, -0.78],
+      ],
+      radiusStart: 0.11,
+      radiusEnd: 0.028,
+      tubularSegments: 14,
+    },
+    {
+      points: [
+        [0.22, 0.5, -0.06],
+        [0.56, 0.32, -0.28],
+        [0.95, 0.12, -0.48],
+      ],
+      radiusStart: 0.11,
+      radiusEnd: 0.026,
+      tubularSegments: 14,
+    },
+    // Sweeping far-left main bough (signature silhouette)
+    {
+      points: [
+        [-0.44, 1.86, 0.02],
+        [-1.08, 2.02, 0.12],
+        [-1.82, 2.16, 0.18],
+        [-2.58, 2.26, 0.12],
+        [-3.05, 2.38, 0.05],
+      ],
+      radiusStart: 0.125,
+      radiusEnd: 0.024,
+      tubularSegments: 26,
+    },
+    // Left-mid sub-branch rising toward upper-left cloud pad
+    {
+      points: [
+        [-1.25, 2.06, 0.1],
+        [-1.58, 2.48, -0.08],
+        [-1.92, 2.86, -0.18],
+      ],
+      radiusStart: 0.072,
+      radiusEnd: 0.02,
+      tubularSegments: 18,
+    },
+    // Left front sweeping twig
+    {
+      points: [
+        [-1.95, 2.18, 0.16],
+        [-2.32, 2.32, 0.56],
+        [-2.62, 2.44, 0.72],
+      ],
+      radiusStart: 0.052,
+      radiusEnd: 0.016,
+      tubularSegments: 14,
+    },
+    // Upper-left crown branch
+    {
+      points: [
+        [-0.45, 2.52, -0.08],
+        [-0.92, 2.94, 0.04],
+        [-1.42, 3.24, 0.08],
+      ],
+      radiusStart: 0.082,
+      radiusEnd: 0.02,
+      tubularSegments: 18,
+    },
+    // Apex right crown branch
+    {
+      points: [
+        [-0.12, 3.04, -0.05],
+        [0.42, 3.28, 0.12],
+        [0.98, 3.34, 0.16],
+      ],
+      radiusStart: 0.068,
+      radiusEnd: 0.018,
+      tubularSegments: 16,
+    },
+    // Apex back crown branch for 360° depth
+    {
+      points: [
+        [-0.28, 2.88, -0.08],
+        [-0.12, 3.16, -0.58],
+        [0.14, 3.24, -0.92],
+      ],
+      radiusStart: 0.064,
+      radiusEnd: 0.018,
+      tubularSegments: 16,
+    },
+    // Sweeping lower-right dramatic horizontal bough emerging cleanly from the trunk above the rock
+    {
+      points: [
+        [-0.08, 1.02, 0.06],
+        [0.65, 1.24, 0.08],
+        [1.55, 1.48, 0.1],
+        [2.42, 1.66, 0.04],
+        [3.04, 1.74, -0.04],
+      ],
+      radiusStart: 0.125,
+      radiusEnd: 0.025,
+      tubularSegments: 28,
+    },
+    // Mid-right tiered bough rising into the upper-right sakura pad
+    {
+      points: [
+        [0.78, 1.28, 0.06],
+        [1.08, 1.88, -0.12],
+        [1.44, 2.38, -0.18],
+        [1.92, 2.66, -0.12],
+      ],
+      radiusStart: 0.086,
+      radiusEnd: 0.022,
+      tubularSegments: 22,
+    },
+    // Mid-right secondary front limb
+    {
+      points: [
+        [1.36, 1.42, 0.1],
+        [1.68, 1.88, 0.42],
+        [2.05, 2.16, 0.56],
+      ],
+      radiusStart: 0.062,
+      radiusEnd: 0.018,
+      tubularSegments: 16,
+    },
+    // Mid-right inner connecting limb
+    {
+      points: [
+        [-0.26, 2.15, -0.04],
+        [0.36, 2.36, 0.1],
+        [0.98, 2.52, 0.16],
+      ],
+      radiusStart: 0.072,
+      radiusEnd: 0.02,
+      tubularSegments: 16,
+    },
+    // Back-right sweeping branch for full 360° silhouette
+    {
+      points: [
+        [0.64, 1.22, 0.0],
+        [1.26, 1.56, -0.52],
+        [1.82, 1.88, -0.82],
+      ],
+      radiusStart: 0.066,
+      radiusEnd: 0.018,
+      tubularSegments: 16,
+    },
+    // Delicate small dry accent twig on inner trunk bend (just like the reference!)
+    {
+      points: [
+        [-0.34, 1.44, 0.08],
+        [-0.18, 1.66, 0.14],
+        [-0.24, 1.86, 0.16],
+      ],
+      radiusStart: 0.018,
+      radiusEnd: 0.005,
+      tubularSegments: 10,
+      radialSegments: 6,
+    },
+  ];
+
+  const woodGroup = new THREE.Group();
+  woodGroup.name = 'BonsaiTrunkAndBranches';
+
+  for (const spec of branchSpecs) {
+    const geom = createTaperedBranchGeometry(spec, rand);
+    const mesh = new THREE.Mesh(geom, barkMaterial);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    woodGroup.add(mesh);
+  }
+  group.add(woodGroup);
+
+  // Cloud-pruned horizontal pink sakura blossom tiers matching reference silhouette
+  const canopyPads: CanopyPadSpec[] = [
+    // Far-left signature pad
+    { center: [-2.62, 2.46, 0.16], radiusX: 1.08, radiusY: 0.36, radiusZ: 0.88, count: 310, scaleRange: [0.34, 0.56] },
+    // Upper-left mid tier
+    { center: [-1.52, 3.02, 0.02], radiusX: 1.05, radiusY: 0.38, radiusZ: 0.88, count: 310, scaleRange: [0.36, 0.58] },
+    // Central-top main crown
+    { center: [-0.22, 3.46, -0.08], radiusX: 1.48, radiusY: 0.46, radiusZ: 1.18, count: 480, scaleRange: [0.38, 0.62] },
+    // Upper-right cloud tier
+    { center: [1.56, 2.74, -0.14], radiusX: 1.12, radiusY: 0.38, radiusZ: 0.92, count: 330, scaleRange: [0.35, 0.58] },
+    // Mid-center connecting pad
+    { center: [0.68, 2.66, 0.24], radiusX: 0.95, radiusY: 0.34, radiusZ: 0.82, count: 250, scaleRange: [0.32, 0.52] },
+    // Far-right lower sweeping cloud pad
+    { center: [2.56, 1.92, 0.04], radiusX: 1.06, radiusY: 0.33, radiusZ: 0.84, count: 310, scaleRange: [0.33, 0.54] },
+    // Back-right depth pad (for seamless 360° orbiting)
+    { center: [1.66, 2.04, -0.78], radiusX: 0.85, radiusY: 0.32, radiusZ: 0.68, count: 210, scaleRange: [0.32, 0.52] },
+  ];
+
+  const totalInstances = canopyPads.reduce((acc, pad) => acc + pad.count, 0);
+  const blossomTex = createSakuraClusterTexture();
+  const clusterGeom = createCrossedClusterGeometry();
+
+  const uTime = { value: 0 };
+  const uNightFactor = { value: 0 };
+  const uSunDir = { value: new THREE.Vector3(0.4, 0.8, 0.3) };
+
+  const blossomMat = new THREE.MeshStandardMaterial({
+    map: blossomTex,
+    alphaTest: 0.32,
+    side: THREE.DoubleSide,
+    roughness: 0.72,
+    metalness: 0.0,
+    emissive: new THREE.Color('#3b1a28'),
+    emissiveIntensity: 0.06,
+  });
+
+  blossomMat.onBeforeCompile = (shader) => {
+    shader.uniforms.uTime = uTime;
+    shader.uniforms.uNightFactor = uNightFactor;
+    shader.uniforms.uSunDir = uSunDir;
+
+    shader.vertexShader = shader.vertexShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+        uniform float uTime;`
+      )
+      .replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>
+        vec4 instWorld = instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
+        float swayPhase = instWorld.x * 1.3 + instWorld.z * 1.1 + instWorld.y * 0.7;
+        float swayAmt = 0.032 * (0.4 + 0.6 * clamp((instWorld.y - 1.5) / 2.2, 0.0, 1.0));
+        transformed.x += sin(uTime * 1.45 + swayPhase) * swayAmt;
+        transformed.y += cos(uTime * 1.1 + swayPhase * 1.3) * swayAmt * 0.45;
+        transformed.z += sin(uTime * 1.25 - swayPhase) * swayAmt * 0.7;`
+      );
+
+    // Subtle sunlit subsurface scattering glow on translucent pink sakura petals
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+        uniform float uNightFactor;
+        uniform vec3 uSunDir;`
+      )
+      .replace(
+        '#include <dithering_fragment>',
+        `vec3 sssTint = mix(vec3(0.95, 0.56, 0.72), vec3(0.54, 0.72, 0.96), uNightFactor);
+        float sunUp = clamp(uSunDir.y * 1.6 + 0.25, 0.0, 1.0);
+        gl_FragColor.rgb += diffuseColor.rgb * sssTint * (0.035 * sunUp * (1.0 - uNightFactor) + 0.055 * uNightFactor);
+        #include <dithering_fragment>`
+      );
+  };
+
+  // Matching alpha-tested depth material so blossom clusters cast realistic dappled floral shadows!
+  const blossomDepthMat = new THREE.MeshDepthMaterial({
+    depthPacking: THREE.RGBADepthPacking,
+    map: blossomTex,
+    alphaTest: 0.38,
+  });
+
+  const blossomMesh = new THREE.InstancedMesh(clusterGeom, blossomMat, totalInstances);
+  blossomMesh.name = 'SakuraBlossomCanopy';
+  blossomMesh.castShadow = true;
+  blossomMesh.receiveShadow = true;
+  blossomMesh.customDepthMaterial = blossomDepthMat;
+
+  const dummy = new THREE.Object3D();
+  const color = new THREE.Color();
+  const topColor = new THREE.Color('#ffdce8');
+  const midColor = new THREE.Color('#e884a6');
+  const underColor = new THREE.Color('#8f3f5d');
+
+  let idx = 0;
+  for (const pad of canopyPads) {
+    for (let i = 0; i < pad.count; i++) {
+      // Sample flattened ellipsoid dome (flatter bottom, pillowy domed top like bonsai cloud pads)
+      const u = rand();
+      const v = rand();
+      const theta = u * Math.PI * 2;
+      const phi = Math.acos(2 * v - 1);
+      const r = Math.pow(rand(), 0.42); // bias toward outer fluffy shell
+
+      let lx = r * Math.sin(phi) * Math.cos(theta) * pad.radiusX;
+      let ly = r * Math.cos(phi) * pad.radiusY;
+      let lz = r * Math.sin(phi) * Math.sin(theta) * pad.radiusZ;
+
+      // Flatten the underside slightly for crisp cloud-pruned bonsai layering
+      if (ly < 0) {
+        ly *= 0.58;
+      } else {
+        // Gentle billowing puffiness along upper surface
+        ly += Math.sin(lx * 3.1 + lz * 2.7) * 0.06;
+      }
+
+      dummy.position.set(pad.center[0] + lx, pad.center[1] + ly, pad.center[2] + lz);
+      dummy.rotation.set(
+        (rand() - 0.5) * 0.9,
+        rand() * Math.PI * 2,
+        (rand() - 0.5) * 0.9
+      );
+      const scale = THREE.MathUtils.lerp(pad.scaleRange[0], pad.scaleRange[1], rand());
+      dummy.scale.setScalar(scale);
+      dummy.updateMatrix();
+      blossomMesh.setMatrixAt(idx, dummy.matrix);
+
+      // Height-based floral shading within each cloud pad
+      const heightRatio = THREE.MathUtils.clamp((ly / pad.radiusY + 0.65) / 1.65, 0, 1);
+      if (heightRatio > 0.52) {
+        color.copy(midColor).lerp(topColor, (heightRatio - 0.52) / 0.48);
+      } else {
+        color.copy(underColor).lerp(midColor, heightRatio / 0.52);
+      }
+      // Subtle organic hue/lightness jitter per cluster
+      color.offsetHSL((rand() - 0.5) * 0.015, (rand() - 0.5) * 0.06, (rand() - 0.5) * 0.05);
+      blossomMesh.setColorAt(idx, color);
+
+      idx++;
+    }
+  }
+
+  blossomMesh.instanceMatrix.needsUpdate = true;
+  if (blossomMesh.instanceColor) {
+    blossomMesh.instanceColor.needsUpdate = true;
+  }
+
+  group.add(blossomMesh);
+
+  return {
+    group,
+    update(elapsed: number, nightFactor: number, sunDir: THREE.Vector3) {
+      uTime.value = elapsed;
+      uNightFactor.value = nightFactor;
+      uSunDir.value.copy(sunDir);
+      // Slight gentle moonlit bloom visibility at night
+      blossomMat.emissiveIntensity = THREE.MathUtils.lerp(0.015, 0.16, nightFactor);
+    },
+  };
+}

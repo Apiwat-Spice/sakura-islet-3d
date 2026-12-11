@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Sakura Islet 3D — Interactive Day & Night</title>
+    <meta
+      name="description"
+      content="Interactive 3D cherry blossom bonsai islet over reflective water with realistic real-time day and night lighting and shadows."
+    />
+  </head>
+  <body>
+    <div id="app">
+      <canvas id="scene-canvas"></canvas>
+      <div id="loading-overlay" aria-live="polite">
+        <div class="loading-card">
+          <div class="loading-petal"></div>
+          <p id="loading-text">Loading 3D assets...</p>
+        </div>
+      </div>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
