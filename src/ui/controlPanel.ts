@@ -3,10 +3,17 @@ export interface ControlPanelCallbacks {
   onAzimuthChange: (azimuthDeg: number) => void;
   onPresetSelect: (targetTimeHours: number) => void;
   onAutoCycleToggle: (enabled: boolean) => void;
+  onFreeCameraChange: (enabled: boolean) => void;
 }
 
 export interface ControlPanelHandle {
-  sync: (timeHours: number, azimuthDeg: number, nightFactor: number, autoCycle: boolean) => void;
+  sync: (
+    timeHours: number,
+    azimuthDeg: number,
+    nightFactor: number,
+    autoCycle: boolean,
+    freeCamera: boolean
+  ) => void;
 }
 
 const SUN_SVG = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>`;
@@ -39,6 +46,7 @@ function getPhaseLabel(hours: number): string {
 export function createDayNightControlPanel(
   initialTime: number,
   initialAzimuth: number,
+  initialFreeCamera: boolean,
   callbacks: ControlPanelCallbacks
 ): ControlPanelHandle {
   const app = document.getElementById('app') ?? document.body;
@@ -87,6 +95,16 @@ export function createDayNightControlPanel(
       </div>
       <input id="dn-az-slider" class="dn-slider" type="range" min="-180" max="180" step="1" value="${initialAzimuth}" aria-label="Shadow Angle" />
     </div>
+
+    <div class="dn-divider"></div>
+
+    <label class="dn-check-row" for="dn-free-cam">
+      <span class="dn-check-left">
+        <input id="dn-free-cam" class="dn-checkbox" type="checkbox" ${initialFreeCamera ? 'checked' : ''} />
+        <span>Free Camera</span>
+      </span>
+      <span class="dn-mode-tag" id="dn-mode-tag">${initialFreeCamera ? 'Free' : 'Scroll'}</span>
+    </label>
   `;
 
   app.appendChild(triggerBtn);
@@ -100,6 +118,8 @@ export function createDayNightControlPanel(
   const azSlider = panel.querySelector<HTMLInputElement>('#dn-az-slider')!;
   const azValEl = panel.querySelector<HTMLSpanElement>('#dn-az-val')!;
   const cycleBtn = panel.querySelector<HTMLButtonElement>('#dn-cycle-btn')!;
+  const freeCamCheckbox = panel.querySelector<HTMLInputElement>('#dn-free-cam')!;
+  const modeTagEl = panel.querySelector<HTMLSpanElement>('#dn-mode-tag')!;
   const presetBtns = Array.from(panel.querySelectorAll<HTMLButtonElement>('.dn-preset-btn'));
 
   let isAutoCycle = false;
@@ -221,10 +241,21 @@ export function createDayNightControlPanel(
     scheduleHide();
   });
 
+  freeCamCheckbox.addEventListener('change', () => {
+    callbacks.onFreeCameraChange(freeCamCheckbox.checked);
+    scheduleHide();
+  });
+
   let lastIconNight: boolean | null = null;
 
   return {
-    sync(timeHours: number, azimuthDeg: number, nightFactor: number, autoCycle: boolean) {
+    sync(
+      timeHours: number,
+      azimuthDeg: number,
+      nightFactor: number,
+      autoCycle: boolean,
+      freeCamera: boolean
+    ) {
       const clock = formatClock(timeHours);
       const phase = getPhaseLabel(timeHours);
 
@@ -237,6 +268,12 @@ export function createDayNightControlPanel(
         timeSlider.value = String(((timeHours % 24) + 24) % 24);
         azSlider.value = String(azimuthDeg);
       }
+
+      if (freeCamCheckbox.checked !== freeCamera) {
+        freeCamCheckbox.checked = freeCamera;
+      }
+      modeTagEl.textContent = freeCamera ? 'Free' : 'Scroll';
+      document.body.classList.toggle('mode-scroll', !freeCamera);
 
       isAutoCycle = autoCycle;
       cycleBtn.classList.toggle('is-active', autoCycle);

@@ -30,6 +30,11 @@ body,
   cursor: grabbing;
 }
 
+body.mode-scroll #scene-canvas,
+body.mode-scroll #scene-canvas:active {
+  cursor: ns-resize;
+}
+
 /* Loading overlay */
 #loading-overlay {
   position: fixed;
@@ -379,6 +384,89 @@ body.theme-night .dn-preset-btn.is-active {
   background: #7da7f8;
   border-color: #7da7f8;
   color: #081224;
+}
+
+/* Free Camera / Scroll-only checkbox row */
+.dn-divider {
+  height: 1px;
+  background: rgba(31, 57, 69, 0.12);
+  margin: 10px 0 9px;
+}
+
+body.theme-night .dn-divider {
+  background: rgba(180, 210, 255, 0.16);
+}
+
+.dn-check-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  cursor: pointer;
+  font-size: 11.5px;
+  font-weight: 500;
+}
+
+.dn-check-left {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.dn-checkbox {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 15px;
+  height: 15px;
+  border-radius: 4px;
+  border: 1.5px solid rgba(31, 57, 69, 0.36);
+  background: rgba(255, 255, 255, 0.65);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition: background 0.18s ease, border-color 0.18s ease;
+  flex-shrink: 0;
+}
+
+.dn-checkbox::after {
+  content: '';
+  width: 8px;
+  height: 5px;
+  border-left: 2px solid #ffffff;
+  border-bottom: 2px solid #ffffff;
+  transform: rotate(-45deg) translate(0.5px, -0.5px) scale(0);
+  transition: transform 0.16s ease;
+}
+
+.dn-checkbox:checked {
+  background: #e67da1;
+  border-color: #e67da1;
+}
+
+.dn-checkbox:checked::after {
+  transform: rotate(-45deg) translate(0.5px, -0.5px) scale(1);
+}
+
+body.theme-night .dn-checkbox {
+  border-color: rgba(180, 210, 255, 0.35);
+  background: rgba(255, 255, 255, 0.08);
+}
+
+body.theme-night .dn-checkbox:checked {
+  background: #7da7f8;
+  border-color: #7da7f8;
+}
+
+body.theme-night .dn-checkbox::after {
+  border-color: #081224;
+}
+
+.dn-mode-tag {
+  font-size: 10px;
+  font-weight: 600;
+  opacity: 0.72;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
 }
 
 @media (max-width: 520px) {

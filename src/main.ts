@@ -73,6 +73,92 @@ async function bootstrap(): Promise<void> {
   const particles = createAmbientParticles();
   scene.add(particles.group);
 
+  // Camera mode: checkbox unchecked (0) = Scroll-only guided orbit to behind close-up;
+  // checkbox checked (1) = Free OrbitControls camera.
+  let freeCamera = false;
+  controls.enabled = freeCamera;
+  document.body.classList.toggle('mode-scroll', !freeCamera);
+
+  // Cinematic scroll camera path: starts at front hero view (t=0),
+  // rotates smoothly around the side, and finishes in a close-up behind the tree (t=1).
+  const scrollPosCurve = new THREE.CatmullRomCurve3(
+    [
+      new THREE.Vector3(0.15, 2.35, 11.4),   // Front hero reflection view
+      new THREE.Vector3(7.6, 2.65, 6.2),     // Sweeping front-right
+      new THREE.Vector3(7.2, 2.42, -2.5),    // Wrapping around the flank
+      new THREE.Vector3(3.4, 2.15, -5.35),   // Closing in behind the islet
+      new THREE.Vector3(-0.15, 2.02, -5.1),  // Final close-up behind the sakura tree
+    ],
+    false,
+    'catmullrom',
+    0.5
+  );
+
+  const scrollTargetCurve = new THREE.CatmullRomCurve3(
+    [
+      new THREE.Vector3(0.0, 1.55, 0.0),
+      new THREE.Vector3(0.0, 1.72, 0.0),
+      new THREE.Vector3(0.0, 1.88, 0.1),
+    ],
+    false,
+    'catmullrom',
+    0.5
+  );
+
+  let targetScrollProgress = 0;
+  let currentScrollProgress = 0;
+  const desiredCamPos = new THREE.Vector3();
+  const desiredLookAt = new THREE.Vector3();
+
+  // Mouse wheel drives scroll camera when in Scroll Mode (0)
+  window.addEventListener(
+    'wheel',
+    (e) => {
+      if (freeCamera) return;
+      if ((e.target as HTMLElement | null)?.closest('.dn-panel')) return;
+      e.preventDefault();
+      targetScrollProgress = THREE.MathUtils.clamp(
+        targetScrollProgress + e.deltaY * 0.00055,
+        0,
+        1
+      );
+    },
+    { passive: false }
+  );
+
+  // Touch vertical swipe also drives scroll camera on mobile in Scroll Mode (0)
+  let lastTouchY: number | null = null;
+  canvas.addEventListener(
+    'touchstart',
+    (e) => {
+      if (freeCamera || e.touches.length !== 1) return;
+      lastTouchY = e.touches[0].clientY;
+    },
+    { passive: true }
+  );
+  canvas.addEventListener(
+    'touchmove',
+    (e) => {
+      if (freeCamera || e.touches.length !== 1 || lastTouchY === null) return;
+      e.preventDefault();
+      const dy = lastTouchY - e.touches[0].clientY;
+      lastTouchY = e.touches[0].clientY;
+      targetScrollProgress = THREE.MathUtils.clamp(
+        targetScrollProgress + dy * 0.0022,
+        0,
+        1
+      );
+    },
+    { passive: false }
+  );
+  canvas.addEventListener(
+    'touchend',
+    () => {
+      lastTouchY = null;
+    },
+    { passive: true }
+  );
+
   // Smooth preset transition & auto-cycle state
   let autoCycle = false;
   let presetTargetTime: number | null = null;
@@ -80,6 +166,7 @@ async function bootstrap(): Promise<void> {
   const panel = createDayNightControlPanel(
     dayNight.state.timeHours,
     dayNight.state.azimuthDeg,
+    freeCamera,
     {
       onTimeChange(timeHours) {
         autoCycle = false;
@@ -96,6 +183,16 @@ async function bootstrap(): Promise<void> {
       onAutoCycleToggle(enabled) {
         autoCycle = enabled;
         if (enabled) presetTargetTime = null;
+      },
+      onFreeCameraChange(enabled) {
+        freeCamera = enabled;
+        controls.enabled = enabled;
+        document.body.classList.toggle('mode-scroll', !enabled);
+        if (enabled) {
+          // Preserve current camera framing seamlessly when unlocking Free Camera
+          scrollTargetCurve.getPointAt(currentScrollProgress, controls.target);
+          controls.update();
+        }
       },
     }
   );
@@ -149,10 +246,23 @@ async function bootstrap(): Promise<void> {
       dayNight.state.timeHours,
       dayNight.state.azimuthDeg,
       dayNight.state.nightFactor,
-      autoCycle
+      autoCycle,
+      freeCamera
     );
 
-    controls.update();
+    if (freeCamera) {
+      controls.update();
+    } else {
+      // Smooth damped camera travel along the front -> side -> behind close-up rail
+      const ease = 1 - Math.exp(-delta * 6.0);
+      currentScrollProgress += (targetScrollProgress - currentScrollProgress) * ease;
+      scrollPosCurve.getPointAt(currentScrollProgress, desiredCamPos);
+      scrollTargetCurve.getPointAt(currentScrollProgress, desiredLookAt);
+      camera.position.lerp(desiredCamPos, Math.min(1, delta * 7.5));
+      controls.target.lerp(desiredLookAt, Math.min(1, delta * 7.5));
+      camera.lookAt(controls.target);
+    }
+
     renderer.render(scene, camera);
   };
 
